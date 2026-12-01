@@ -3,6 +3,7 @@ import com.kodari.dragonuniverse.DragonUniversePlugin;
 import com.kodari.dragonuniverse.character.Profile;
 import com.kodari.dragonuniverse.character.Stats;
 import com.kodari.dragonuniverse.character.RaceProgression;
+import com.kodari.dragonuniverse.character.RacialSkills;
 import com.kodari.dragonuniverse.combat.TechniqueProgression;
 import com.kodari.dragonuniverse.form.*;
 import com.kodari.dragonuniverse.rpg.RpgRules;
@@ -229,6 +230,13 @@ public final class WarriorMenu implements Listener {
      open(q,"racial");
     }:null,lore.toArray(String[]::new));
   }
+  var skill=RacialSkills.skill(race);
+  long remaining=RacialSkills.remaining(d,System.currentTimeMillis());
+  boolean skillReady=rank>=2&&remaining==0;
+  button(h,31,skillReady?Material.FIRE_CHARGE:Material.GRAY_DYE,skill.name(),skillReady?q->{q.closeInventory();plugin.useRacialSkill(q);}:null,
+   skill.description(),"Requires rank 2, base form, no Kaioken.","Cost: "+skill.stamina()+" stamina, "+skill.ki()+" Ki",
+   rank<2?"Locked":remaining>0?"Cooldown: "+remaining+"s":"Click to activate",
+   "Cooldown after use: "+skill.cooldown()+" seconds");
   go(h,30,Material.BOOK,"Training","training","Earn training points and complete racial trials.");
   go(h,32,Material.BLAZE_POWDER,"Transformations","forms","Racial ranks do not replace form mastery.");
   go(h,46,Material.EXPERIENCE_BOTTLE,"Progression","progression");

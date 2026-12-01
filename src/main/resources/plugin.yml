@@ -4,7 +4,8 @@ main: com.kodari.dragonuniverse.DragonUniversePlugin
 api-version: '26.3'
 commands:
   racial:
-    description: Open permanent racial advancement
+    description: Open permanent racial advancement or activate your racial skill
+    usage: /racial [skill]
   tutorial:
     description: Open the DragonUniverse warrior guide
     aliases: [duguide]
