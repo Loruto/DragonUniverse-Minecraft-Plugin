@@ -8,6 +8,7 @@ import com.kodari.dragonuniverse.combat.Abilities;
 import com.kodari.dragonuniverse.combat.TechniqueProgression;
 import com.kodari.dragonuniverse.admin.AdminCommands;
 import com.kodari.dragonuniverse.visual.Auras;
+import com.kodari.dragonuniverse.visual.HostedPackRequest;
 import com.kodari.dragonuniverse.visual.TransformationSkins;
 import com.kodari.dragonuniverse.ui.StatsMenu;
 import com.kodari.dragonuniverse.form.Forms;
@@ -50,7 +51,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     private com.kodari.dragonuniverse.ui.WarriorMenu warriorMenu;
     public void openMenu(Player player,boolean admin){warriorMenu.open(player,admin?"admin":"main");}
     private final Map<UUID,Long> trainingHit=new HashMap<>(), instinctHit=new HashMap<>();
-    private final Set<UUID> packLoaded=new HashSet<>();
+    private final Map<UUID, HostedPackRequest> packRequests = new HashMap<>();
     private final Set<UUID> charging=new HashSet<>(), flying=new HashSet<>();
     private final Map<UUID,Long> dash=new HashMap<>(), guardStart=new HashMap<>(), vanish=new HashMap<>(), lastAttack=new HashMap<>();
     private final Map<UUID,Integer> combo=new HashMap<>();
@@ -69,7 +70,10 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         Objects.requireNonNull(getCommand("fusion")).setExecutor(fusions);Objects.requireNonNull(getCommand("fusion")).setTabCompleter(fusions);
         var pm=getServer().getPluginManager();pm.registerEvents(fusions,this);pm.registerEvents(adventures,this);pm.registerEvents(rpg,this);getServer().getScheduler().runTaskTimer(this,rpg::tick,20,20);
         getServer().getScheduler().runTaskTimer(this,fusions::tick,1,1);getServer().getScheduler().runTaskTimer(this,adventures::tick,20,20);pm.registerEvents(this,this);pm.registerEvents(menu,this);pm.registerEvents(balls,this);pm.registerEvents(statsMenu,this);warriorMenu=new com.kodari.dragonuniverse.ui.WarriorMenu(this);pm.registerEvents(warriorMenu,this);
-        for(Player player:Bukkit.getOnlinePlayers())attributes.apply(player,profile(player));
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            attributes.apply(player, profile(player));
+            offerPack(player);
+        }
         getServer().getScheduler().runTaskTimer(this,this::tick,20,20);
         getServer().getScheduler().runTaskTimer(this,abilities::tick,1,1);
         getServer().getScheduler().runTaskTimer(this,auras::tick,1,1);
@@ -77,7 +81,29 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         getServer().getScheduler().runTaskTimer(this,models::tick,4,4);
         getServer().getScheduler().runTaskTimer(this,this::periodicSave,20,20);
     }
-    public boolean hasPack(Player p){return packLoaded.contains(p.getUniqueId()) || getConfig().getBoolean("resource-pack.manual-installed",false);}
+    public boolean hasPack(Player player) {
+        HostedPackRequest request = packRequests.get(player.getUniqueId());
+        return (request != null && request.loaded()) || getConfig().getBoolean("resource-pack.manual-installed", false);
+    }
+
+    public String packStatusDescription(Player player) {
+        HostedPackRequest request = packRequests.get(player.getUniqueId());
+        String status = request == null ? "NOT_REQUESTED" : request.status();
+        return status + (getConfig().getBoolean("resource-pack.manual-installed", false) ? " (manual override enabled)" : "");
+    }
+
+    private void offerPack(Player player) {
+        String url = getConfig().getString("resource-pack.url", "");
+        String sha = getConfig().getString("resource-pack.sha1", "");
+        if (url.isBlank()) return;
+        if (!url.startsWith("https://") || !sha.matches("[a-fA-F0-9]{40}")) {
+            getLogger().warning("Resource pack needs an HTTPS URL and 40-character SHA-1.");
+            return;
+        }
+        HostedPackRequest request = new HostedPackRequest();
+        packRequests.put(player.getUniqueId(), request);
+        player.addResourcePack(request.id(), url, HexFormat.of().parseHex(sha), null, false);
+    }
     public void shenron(Location loc){models.shenron(loc);}
     public Fusions fusions(){return fusions;}
     public Adventures adventures(){return adventures;}
@@ -87,7 +113,10 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     public Profile profile(Player p){return store.get(p.getUniqueId());}
     public void saveProfile(Player p){save(p.getUniqueId());}
     private void save(UUID id){try{store.save(id);}catch(IOException e){getLogger().warning("Save failed for "+id+": "+e.getMessage());}}
-    @Override public void onDisable(){if(abilities!=null)abilities.shutdown();if(rpg!=null)rpg.shutdown();if(models!=null)models.shutdown();if(fusions!=null)fusions.shutdown();if(adventures!=null)adventures.shutdown();if(store!=null)store.ids().forEach(this::save);for(Player p:Bukkit.getOnlinePlayers()){stopFlight(p);if(skins!=null)skins.restore(p);if(attributes!=null)attributes.clear(p);}}
+    @Override public void onDisable(){if(abilities!=null)abilities.shutdown();if(rpg!=null)rpg.shutdown();if(models!=null)models.shutdown();if(fusions!=null)fusions.shutdown();if(adventures!=null)adventures.shutdown();if(store!=null)store.ids().forEach(this::save);for(Player p:Bukkit.getOnlinePlayers()){stopFlight(p);if(skins!=null)skins.restore(p);if(attributes!=null)attributes.clear(p);
+        HostedPackRequest request = packRequests.remove(p.getUniqueId());
+        if (request != null) p.removeResourcePack(request.id());
+    }}
     private void stopFlight(Player p){if(flying.remove(p.getUniqueId())&&p.getGameMode()!=GameMode.CREATIVE&&p.getGameMode()!=GameMode.SPECTATOR){p.setFlying(false);p.setAllowFlight(false);}}
     public void base(Player player){var p=profile(player);p.form="base";p.kaioken=0;skins.restore(player);auras.clear(player.getUniqueId());abilities.cancelCharge(player.getUniqueId());}
     public void refresh(Player player){var p=profile(player);p.ki=p.infiniteKi()?p.maxKi():Math.min(p.ki,p.maxKi());p.stamina=Math.min(p.stamina,p.maxStamina());attributes.apply(player,p);saveProfile(player);}
@@ -144,13 +173,17 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         }
     }
     private Component hudStat(String icon,String value,NamedTextColor color,boolean glyph){Component label=Component.text(icon,color);if(glyph)label=label.font(net.kyori.adventure.key.Key.key("dragonuniverse:hud"));return Component.empty().append(label).append(Component.text(value,color));}
-    @EventHandler public void packStatus(PlayerResourcePackStatusEvent e){if(e.getStatus()==PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED&&!getConfig().getString("resource-pack.url","").isBlank())packLoaded.add(e.getPlayer().getUniqueId());else packLoaded.remove(e.getPlayer().getUniqueId());}
+    @EventHandler
+    public void packStatus(PlayerResourcePackStatusEvent event) {
+        HostedPackRequest request = packRequests.get(event.getPlayer().getUniqueId());
+        if (request != null) request.acknowledge(event.getID(), event.getStatus().name());
+    }
     @EventHandler public void worldChange(PlayerChangedWorldEvent e){models.clear(e.getPlayer());abilities.clear(e.getPlayer().getUniqueId());auras.clear(e.getPlayer().getUniqueId());}
-    @EventHandler public void quit(PlayerQuitEvent e){var p=e.getPlayer();var id=p.getUniqueId();warriorMenu.clear(p);models.clear(p);base(p);stopFlight(p);charging.remove(id);dash.remove(id);guardStart.remove(id);vanish.remove(id);lastAttack.remove(id);combo.remove(id);casting.remove(id);abilities.clear(id);auras.clear(id);packLoaded.remove(id);trainingHit.remove(id);instinctHit.remove(id);try{store.unload(id);}catch(IOException ex){getLogger().warning(ex.getMessage());}}
+    @EventHandler public void quit(PlayerQuitEvent e){var p=e.getPlayer();var id=p.getUniqueId();warriorMenu.clear(p);models.clear(p);base(p);stopFlight(p);charging.remove(id);dash.remove(id);guardStart.remove(id);vanish.remove(id);lastAttack.remove(id);combo.remove(id);casting.remove(id);abilities.clear(id);auras.clear(id);packRequests.remove(id);trainingHit.remove(id);instinctHit.remove(id);try{store.unload(id);}catch(IOException ex){getLogger().warning(ex.getMessage());}}
     @EventHandler public void death(PlayerDeathEvent e){var p=e.getEntity();models.clear(p);base(p);charging.remove(p.getUniqueId());stopFlight(p);combo.remove(p.getUniqueId());abilities.clear(p.getUniqueId());auras.clear(p.getUniqueId());}
     @EventHandler public void sneak(PlayerToggleSneakEvent e){if(e.isSneaking())guardStart.put(e.getPlayer().getUniqueId(),System.currentTimeMillis());else guardStart.remove(e.getPlayer().getUniqueId());}
     @EventHandler public void respawn(PlayerRespawnEvent e){getServer().getScheduler().runTask(this,()->{if(e.getPlayer().isOnline())attributes.apply(e.getPlayer(),profile(e.getPlayer()));});}
-    @EventHandler public void join(PlayerJoinEvent e){attributes.apply(e.getPlayer(),profile(e.getPlayer()));if(profile(e.getPlayer()).race==null || profile(e.getPlayer()).characterName.isBlank())e.getPlayer().sendMessage("§6DragonUniverse §7» §fType /createcharacter to create your character.");String url=getConfig().getString("resource-pack.url","");String sha=getConfig().getString("resource-pack.sha1","");if(url.isBlank())return;if(!url.startsWith("https://")||!sha.matches("[a-fA-F0-9]{40}")){getLogger().warning("Resource pack needs an HTTPS URL and 40-character SHA-1.");return;}e.getPlayer().setResourcePack(url,HexFormat.of().parseHex(sha));}
+    @EventHandler public void join(PlayerJoinEvent e){attributes.apply(e.getPlayer(),profile(e.getPlayer()));if(profile(e.getPlayer()).race==null || profile(e.getPlayer()).characterName.isBlank())e.getPlayer().sendMessage("§6DragonUniverse §7» §fType /createcharacter to create your character.");offerPack(e.getPlayer());}
     @EventHandler public void kill(EntityDeathEvent e){Player killer=e.getEntity().getKiller();if(isCampaignBoss(e.getEntity())||killer==null||killer.getGameMode()!=GameMode.SURVIVAL||!(e.getEntity() instanceof Monster))return;if(fusions.active(killer)){fusions.reward(killer);return;}var p=profile(killer);if(p.race!=null){int old=p.level();p.reward(25);if(p.level()>old)killer.sendMessage("Level "+p.level()+"! +"+(3*(p.level()-old))+" attribute points.");trainActive(killer,5);}}
     @EventHandler(ignoreCancelled=true,priority=EventPriority.HIGH) public void combat(EntityDamageByEntityEvent e){
         long now=System.currentTimeMillis();
