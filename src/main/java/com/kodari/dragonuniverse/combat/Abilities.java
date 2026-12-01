@@ -25,6 +25,7 @@ public final class Abilities {
     private final DragonUniversePlugin plugin;
     private final TerrainDamage terrain;
     private final CombatVisuals effects;
+    private final GroundSlams slams;
     private final Map<UUID,Map<String,Long>> cooldowns=new HashMap<>();
     private final Map<UUID,Charge> charges=new HashMap<>();
     private final List<Shot> shots=new ArrayList<>();
@@ -41,7 +42,7 @@ public final class Abilities {
     private void end(Struggle c){struggles.remove(c.a.owner,c);struggles.remove(c.b.owner,c);removeVisual(c.a);removeVisual(c.b);}
     private void tickStruggles(){for(Struggle c:new HashSet<>(struggles.values())){Player a=Bukkit.getPlayer(c.a.owner),b=Bukkit.getPlayer(c.b.owner);if(!valid(a,c.a)||!valid(b,c.b)||!plugin.adventures().canInteractCombat(c.a.owner,c.b.owner)||!loaded(c.center)||a.getLocation().distanceSquared(c.center)>4096||b.getLocation().distanceSquared(c.center)>4096){end(c);continue;}render(c.a,c.center.toVector());render(c.b,c.center.toVector());if(tick%5==0){dust(c.center.getWorld(),c.center,Color.WHITE,2,12,.3);}if(tick<c.end)continue;end(c);boolean tie=CombatMath.tied(c.a.power,c.b.power);if(tie){a.sendMessage("Beam struggle: stalemate!");b.sendMessage("Beam struggle: stalemate!");continue;}Shot win=c.a.power>c.b.power?c.a:c.b,lose=win==c.a?c.b:c.a;Player winner=win==c.a?a:b,loser=win==c.a?b:a;winner.sendMessage("Beam struggle won!");loser.sendMessage("Beam struggle lost!");win.power=CombatMath.clashRemainder(win.power,lose.power);win.position=c.center.toVector();win.remaining=Math.max(0,win.remaining-win.spec.speed);if(win.remaining>0&&shots.size()<Math.max(8,Math.min(128,plugin.getConfig().getInt("combat.max-shots",64))))shots.add(win);}}
 
-    public Abilities(DragonUniversePlugin plugin){this.plugin=plugin;this.terrain=new TerrainDamage(plugin);this.effects=new CombatVisuals(plugin);}
+    public Abilities(DragonUniversePlugin plugin){this.plugin=plugin;this.terrain=new TerrainDamage(plugin);this.effects=new CombatVisuals(plugin);this.slams=new GroundSlams(plugin,terrain,effects);}
     private Spec spec(String id){
         var c=plugin.getConfig().getConfigurationSection("abilities."+id); if(c==null)return null;
         boolean beam=Set.of("kamehameha","galickgun","finalflash","specialbeamcannon","deathbeam","masenko","dodonray","godbreaker").contains(id);
@@ -157,10 +158,14 @@ public final class Abilities {
         return b!=null&&a.getTranslation().equals(b.getTranslation())&&a.getScale().equals(b.getScale())
             &&a.getLeftRotation().equals(b.getLeftRotation())&&a.getRightRotation().equals(b.getRightRotation());
     }
-    public void shutdown(){shots.forEach(this::removeVisual);shots.clear();for(Struggle c:new HashSet<>(struggles.values()))end(c);charges.clear();effects.shutdown();terrain.shutdown();}
-    public void clear(UUID id){effects.clearCharge(id);effects.forgetViewer(id);for(Shot s:shots)s.viewers.remove(id);for(Struggle c:new HashSet<>(struggles.values())){c.a.viewers.remove(id);c.b.viewers.remove(id);}barriers.remove(id);Struggle c=struggles.get(id);if(c!=null)end(c);charges.remove(id);shots.removeIf(s->{if(!s.owner.equals(id))return false;removeVisual(s);return true;});}
+    public boolean armSlam(Player p){return slams.arm(p);}
+    public void cancelSlamArm(UUID id){slams.cancelArm(id);}
+    public boolean slamHit(Player p,LivingEntity target){return slams.hit(p,target);}
+    public void clearSlams(UUID id){slams.clear(id);}
+    public void shutdown(){slams.shutdown();shots.forEach(this::removeVisual);shots.clear();for(Struggle c:new HashSet<>(struggles.values()))end(c);charges.clear();effects.shutdown();terrain.shutdown();}
+    public void clear(UUID id){slams.clear(id);effects.clearCharge(id);effects.forgetViewer(id);for(Shot s:shots)s.viewers.remove(id);for(Struggle c:new HashSet<>(struggles.values())){c.a.viewers.remove(id);c.b.viewers.remove(id);}barriers.remove(id);Struggle c=struggles.get(id);if(c!=null)end(c);charges.remove(id);shots.removeIf(s->{if(!s.owner.equals(id))return false;removeVisual(s);return true;});}
     public void tick(){
-        tick++;effects.beginTick(tick);if(!barriers.isEmpty())barriers.values().removeIf(until->until<=tick);terrain.resetBudget();if(!struggles.isEmpty())tickStruggles();
+        tick++;effects.beginTick(tick);if(!barriers.isEmpty())barriers.values().removeIf(until->until<=tick);terrain.resetBudget();slams.tick(tick);if(!struggles.isEmpty())tickStruggles();
         if(tick%200==0){cooldowns.values().forEach(m->m.values().removeIf(t->t<=tick));cooldowns.values().removeIf(Map::isEmpty);}
         if(charges.isEmpty()&&shots.isEmpty())return;
         for(var entry:new ArrayList<>(charges.entrySet())){

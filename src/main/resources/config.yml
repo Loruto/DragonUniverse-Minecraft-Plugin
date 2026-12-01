@@ -45,6 +45,7 @@ resource-pack:
   sha1: '3ffc02ead724877e8272ea9ecba6ba3eb9a5626a'
 
 combat:
+  ground-slam: true
   max-shots: 24
   trail-interval: 2
 visual:
@@ -99,6 +100,7 @@ terrain:
   max-per-tick: 24
   materials: [DIRT, GRASS_BLOCK, COARSE_DIRT, STONE, COBBLESTONE, SAND, RED_SAND, GRAVEL, NETHERRACK, DEEPSLATE, TUFF]
   abilities:
+    groundslam: true
     kiblast: true
     deathbeam: true
     kamehameha: true
