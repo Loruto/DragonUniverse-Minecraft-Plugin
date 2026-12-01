@@ -107,6 +107,43 @@ public class TransformationSkinsTest {
         assertEquals("BASE", skins.status(player));
     }
 
+    @Test public void uncachedTransitionRestoresOriginalWhileWaiting() {
+        select("super_saiyan");
+        workers.remove().run();
+        completions.remove().run();
+
+        select("super_saiyan_blue");
+        assertEquals("LOOKING_UP Blue", skins.status(player));
+        assertEquals(1, workers.size());
+        var properties = org.mockito.ArgumentCaptor.forClass(ProfileProperty.class);
+        verify(working, times(2)).setProperty(properties.capture());
+        assertEquals("Gold", properties.getAllValues().get(0).getValue());
+        assertEquals("original", properties.getAllValues().get(1).getValue());
+
+        workers.remove().run();
+        completions.remove().run();
+        assertEquals("PROFILE_SET super_saiyan_blue (Blue)", skins.status(player));
+        verify(player, times(3)).setPlayerProfile(working);
+    }
+
+    @Test public void cachedTransitionReplacesTextureWithoutBaseFlash() {
+        select("super_saiyan");
+        workers.remove().run();
+        completions.remove().run();
+        select("super_saiyan_blue");
+        workers.remove().run();
+        completions.remove().run();
+
+        select("super_saiyan");
+        assertTrue(workers.isEmpty());
+        assertEquals("PROFILE_SET super_saiyan (Gold)", skins.status(player));
+        var properties = org.mockito.ArgumentCaptor.forClass(ProfileProperty.class);
+        verify(working, times(4)).setProperty(properties.capture());
+        assertEquals("Gold", properties.getAllValues().get(3).getValue());
+        skins.restore(player);
+        verify(player, times(5)).setPlayerProfile(working);
+    }
+
     @Test public void sharedLookupCannotReapplyAfterPowerDown() {
         select("super_saiyan");
         select("super_saiyan");
