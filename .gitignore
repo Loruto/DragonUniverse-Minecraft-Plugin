@@ -1,0 +1,15 @@
+/target/
+/.idea/
+/.vscode/
+*.iml
+*.class
+*.log
+.env
+.env.*
+/original/
+/plugins/
+/world/
+/world_nether/
+/world_the_end/
+/server.properties
+/eula.txt

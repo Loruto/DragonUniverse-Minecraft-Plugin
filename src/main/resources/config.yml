@@ -1,0 +1,114 @@
+abilities:
+  kamehameha: {damage: 12, range: 30, cooldown: 15, particle: END_ROD, charge-ticks: 24, speed: 2.5, beam: true}
+  galickgun: {damage: 11, range: 28, cooldown: 12, particle: PORTAL, charge-ticks: 24, speed: 2.5, beam: true}
+  kiblast: {damage: 5, range: 20, cooldown: 4, particle: FLAME, charge-ticks: 0, speed: 1.2, beam: false}
+  finalflash: {damage: 18, range: 35, cooldown: 20, particle: ELECTRIC_SPARK, charge-ticks: 40, speed: 2.5, beam: true}
+  specialbeamcannon: {damage: 16, range: 35, cooldown: 18, particle: END_ROD, charge-ticks: 24, speed: 2.5, beam: true}
+  destructodisc: {damage: 14, range: 25, cooldown: 15, particle: CRIT, charge-ticks: 24, speed: 1.2, beam: false}
+  deathbeam: {damage: 10, range: 32, cooldown: 8, particle: PORTAL, charge-ticks: 0, speed: 2.5, beam: true}
+  bigbangattack: {damage: 17, range: 25, cooldown: 18, particle: SOUL_FIRE_FLAME, charge-ticks: 24, speed: 1.2, beam: false}
+  masenko: {damage: 10, range: 27, cooldown: 10, particle: FLAME, charge-ticks: 24, speed: 2.5, beam: true}
+  spiritbomb: {damage: 22, range: 30, cooldown: 30, particle: END_ROD, charge-ticks: 60, speed: 1.2, beam: false}
+  dodonray: {damage: 8, range: 24, cooldown: 6, charge-ticks: 0, speed: 3.2, beam: true, color: FFE28A}
+  burningattack: {damage: 15, range: 26, cooldown: 14, charge-ticks: 28, speed: 1.5, beam: false, color: FFAD33}
+  hellzonegrenade: {damage: 19, range: 30, cooldown: 19, charge-ticks: 34, speed: 1.1, beam: false, color: F9E96C}
+  godbreaker: {damage: 26, range: 42, cooldown: 26, charge-ticks: 45, speed: 2.8, beam: true, color: B582FF}
+  energybarrier: {damage: 12, range: 1, cooldown: 20, charge-ticks: 0, speed: 1, beam: false, color: 82C9FF}
+  healing: {damage: 20, range: 1, cooldown: 45, charge-ticks: 0, speed: 1, beam: false, color: 80FF9A}
+forms:
+  super_saiyan: {level: 1}
+  super_saiyan_2: {level: 2}
+  super_saiyan_3: {level: 3}
+  super_saiyan_god: {level: 4}
+  super_saiyan_blue: {level: 5}
+wish:
+  reward-material: DIAMOND
+  reward-amount: 8
+ki:
+  maximum: 100
+  passive-regeneration: 2
+  charge-regeneration: 10
+  transformation-drain: 2
+  flight-drain: 3
+  dash-cost: 12
+  dash-cooldown: 4
+mastery:
+  seconds-per-level: 60
+  levels-to-unlock-next: 3
+  maximum-level: 10
+dragon-event:
+  radius: 80
+  drop-chance: 0.005
+resource-pack:
+  url: ''
+  manual-installed: false # Enable only if all players have the matching pack manually installed
+  sha1: 'f0b21385643665bcfd4c123688815dc5d462c8e9'
+
+combat:
+  max-shots: 24
+  trail-interval: 2
+visual:
+  auras: true
+  aura-interval: 8
+  aura-particles: 4
+  hud-icons: true
+  graphical-hud: true
+  cosmetics: true
+  self-cosmetics: true
+  energy-models: true
+  shenron-model: true
+
+# Paper resolves signed Minecraft profile textures asynchronously. Blank = base skin.
+transformation-skins:
+  enabled: true
+  usernames:
+    super_saiyan: 'goku212'
+    super_saiyan_2: 'GamerSonGokuYT'
+    super_saiyan_3: 'YolarisYT'
+    super_saiyan_4: 'GokuMc2'
+    super_saiyan_god: 'Gokup23'
+    super_saiyan_blue: 'ssjgoku'
+    ultra_instinct: 'SourSGT'
+    kaioken: 'Goku_Kakarotto'
+    potential_unleashed: ''
+    namekian_awakening: ''
+    majin_awakening: ''
+    android_overdrive: ''
+    final_form: ''
+
+# Permanent block destruction; both global switch and world allowlist required.
+# Only ordinary listed natural blocks can be damaged. Back up worlds first.
+terrain:
+  enabled: true
+  all-worlds: true
+  excluded-worlds: []
+  worlds: []
+  debris: true
+  debris-max: 24
+  radius: 2
+  max-per-impact: 24
+  max-per-tick: 24
+  materials: [DIRT, GRASS_BLOCK, COARSE_DIRT, STONE, COBBLESTONE, SAND, RED_SAND, GRAVEL, NETHERRACK, DEEPSLATE, TUFF]
+  abilities:
+    kiblast: true
+    deathbeam: true
+    kamehameha: true
+    galickgun: true
+    finalflash: true
+    specialbeamcannon: true
+    destructodisc: true
+    bigbangattack: true
+    masenko: true
+    spiritbomb: true
+
+# Destinations are configured by administrators in already loaded worlds.
+adventure:
+  random-bosses: true
+  planets: {}
+
+fusion:
+  enabled: true
+
+# Spread periodic profile writes across ticks rather than saving every player at once.
+performance:
+  saves-per-second: 2

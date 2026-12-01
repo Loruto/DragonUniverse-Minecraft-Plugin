@@ -1,0 +1,27 @@
+{
+  "cast": {
+    "sounds": [
+      "dragonuniverse:cast"
+    ]
+  },
+  "transform": {
+    "sounds": [
+      "dragonuniverse:transform"
+    ]
+  },
+  "wish": {
+    "sounds": [
+      "dragonuniverse:wish"
+    ]
+  },
+  "charge": {
+    "sounds": [
+      "dragonuniverse:charge"
+    ]
+  },
+  "clash": {
+    "sounds": [
+      "dragonuniverse:clash"
+    ]
+  }
+}

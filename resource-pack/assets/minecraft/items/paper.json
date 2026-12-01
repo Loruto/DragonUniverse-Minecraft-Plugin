@@ -1,0 +1,363 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/paper"
+    },
+    "entries": [
+      {
+        "threshold": 71000,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/kamehameha"
+        }
+      },
+      {
+        "threshold": 71001,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71002,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/galickgun"
+        }
+      },
+      {
+        "threshold": 71003,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71004,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/kiblast"
+        }
+      },
+      {
+        "threshold": 71005,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71006,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/finalflash"
+        }
+      },
+      {
+        "threshold": 71007,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71008,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/specialbeamcannon"
+        }
+      },
+      {
+        "threshold": 71009,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71010,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/destructodisc"
+        }
+      },
+      {
+        "threshold": 71011,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71012,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/deathbeam"
+        }
+      },
+      {
+        "threshold": 71013,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71014,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/bigbangattack"
+        }
+      },
+      {
+        "threshold": 71015,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71016,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/masenko"
+        }
+      },
+      {
+        "threshold": 71017,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71018,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/spiritbomb"
+        }
+      },
+      {
+        "threshold": 71019,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71102,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/dragon_ball_1"
+        }
+      },
+      {
+        "threshold": 71103,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71104,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/dragon_ball_2"
+        }
+      },
+      {
+        "threshold": 71105,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71106,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/dragon_ball_3"
+        }
+      },
+      {
+        "threshold": 71107,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71108,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/dragon_ball_4"
+        }
+      },
+      {
+        "threshold": 71109,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71110,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/dragon_ball_5"
+        }
+      },
+      {
+        "threshold": 71111,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71112,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/dragon_ball_6"
+        }
+      },
+      {
+        "threshold": 71113,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71114,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/dragon_ball_7"
+        }
+      },
+      {
+        "threshold": 71115,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71200,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/potara"
+        }
+      },
+      {
+        "threshold": 71201,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71202,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/scouter"
+        }
+      },
+      {
+        "threshold": 71203,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71204,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/potara_worn"
+        }
+      },
+      {
+        "threshold": 71205,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71206,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/halo"
+        }
+      },
+      {
+        "threshold": 71207,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71208,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/golden_hair"
+        }
+      },
+      {
+        "threshold": 71209,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71300,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/dragon_head"
+        }
+      },
+      {
+        "threshold": 71301,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71302,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/dragon_body"
+        }
+      },
+      {
+        "threshold": 71303,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      {
+        "threshold": 71304,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonuniverse:item/dragon_tail"
+        }
+      },
+      {
+        "threshold": 71305,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      }
+    ]
+  }
+}

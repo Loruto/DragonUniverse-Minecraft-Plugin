@@ -1,0 +1,73 @@
+name: DragonUniverse
+version: '2.0.0-beta.12-26.3'
+main: com.kodari.dragonuniverse.DragonUniversePlugin
+api-version: '26.3'
+commands:
+  createcharacter:
+    description: Create your character using a race menu
+  name:
+    description: Set your character name after choosing a race
+  du:
+    description: Open the warrior menu
+    aliases: [dragonuniverse]
+  race:
+    description: Choose a permanent race
+  stats:
+    description: View or spend character points
+  ability:
+    description: Cast a Ki technique
+  cancelcharge:
+    description: Cancel the current technique charge
+  transform:
+    description: Select a transformation
+  kaioken:
+    description: Activate or stop independent Kaioken technique
+  ki:
+    description: Check or toggle Ki charging
+  dash:
+    description: Dash using stamina
+  kifly:
+    description: Toggle Ki flight
+  mastery:
+    description: View combat mastery
+  techniques:
+    description: Open the technique selection menu
+  vanish:
+    description: Blink forward using stamina
+  dragonball:
+    description: Collect seven Dragon Balls and make wishes
+  progression:
+    description: See survival unlock requirements
+  fusion:
+    description: Shared body fusion
+  training:
+    description: Training challenges and technique lessons
+  scouter:
+    description: Scan nearby power levels
+  boss:
+    description: Elite warrior information
+  planet:
+    description: Travel to configured planets
+  tournament:
+    description: Opt-in arena sparring
+  character:
+    description: Create a persistent character
+  campaign:
+    description: Story campaign objectives and boss battles
+  specialtrain:
+    description: Specialized training challenges
+  power:
+    description: Suppress or release Ki
+  aerial:
+    description: Aerial combat movement
+  clash:
+    description: Boost an active beam struggle
+  equipment:
+    description: Equipment recipes
+  duadmin:
+    description: Manage DragonUniverse characters and terrain
+    permission: dragonuniverse.admin
+    aliases: [dragonadmin]
+permissions:
+  dragonuniverse.admin:
+    default: op
