@@ -58,7 +58,7 @@ visual:
   energy-models: true
   shenron-model: true
 
-# Paper resolves signed Minecraft profile textures asynchronously. Blank = base skin.
+# Signed Minecraft textures are resolved asynchronously. Blank = base skin.
 transformation-skins:
   enabled: true
   usernames:

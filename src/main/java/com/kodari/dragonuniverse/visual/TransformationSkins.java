@@ -3,55 +3,153 @@ package com.kodari.dragonuniverse.visual;
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
 import com.kodari.dragonuniverse.DragonUniversePlugin;
+import com.kodari.dragonuniverse.form.Kaioken;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import java.util.*;
-import java.util.concurrent.CompletableFuture;
 
-/** Only textures are copied; the player's identity and UUID are retained. */
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/** All state and profile mutations are confined to the server thread. */
 public final class TransformationSkins {
+    private record Result(ProfileProperty texture, String error, long expires) {}
+    private record Request(String form, String account) {}
+
     private final DragonUniversePlugin plugin;
-    private record Cached(ProfileProperty texture,long expires){}
-    private final Map<String,Cached> cache=new HashMap<>();
-    private final Map<String,CompletableFuture<ProfileProperty>> pending=new HashMap<>();
-    private final Map<UUID,PlayerProfile> originals=new HashMap<>();
-    private final Map<UUID,Object> requests=new HashMap<>();
-    private final Set<UUID> changed=new HashSet<>();
-    public TransformationSkins(DragonUniversePlugin plugin){this.plugin=plugin;}
-    public void apply(Player p,String form){
-        UUID id=p.getUniqueId();
-        String name=plugin.getConfig().getString("transformation-skins.usernames."+form,"");
-        if(!plugin.getConfig().getBoolean("transformation-skins.enabled",true)||name.isBlank()){restore(p);return;}
-        if(!name.matches("[A-Za-z0-9_]{3,16}")){restore(p);plugin.getLogger().warning("Invalid skin username for "+form);return;}
-        // Restore the base appearance before a different lookup; never leave an old form's skin active.
-        Object token=new Object();requests.put(id,token);
-        originals.putIfAbsent(id,p.getPlayerProfile().clone());
-        String key=name.toLowerCase(Locale.ROOT);
-        Cached existing=cache.get(key);
-        if(existing!=null&&existing.expires>System.currentTimeMillis()){finish(p,form,token,existing.texture);return;}
-        if(!pending.containsKey(key)){
-            PlayerProfile lookup=Bukkit.createProfile(name);
-            CompletableFuture<ProfileProperty> result=new CompletableFuture<>();pending.put(key,result);
-            Bukkit.getScheduler().runTaskAsynchronously(plugin,()->{
-                ProfileProperty texture=null;
-                try{lookup.complete(true);texture=lookup.getProperties().stream().filter(prop->prop.getName().equals("textures")&&prop.getSignature()!=null).findFirst().orElse(null);}
-                catch(RuntimeException ex){plugin.getLogger().warning("Skin lookup failed: "+name+" ("+ex.getMessage()+")");}
-                result.complete(texture);
-            });
-            // Return to the server thread before touching player objects or maps.
-            result.whenComplete((texture,error)->{if(plugin.isEnabled())Bukkit.getScheduler().runTask(plugin,()->{pending.remove(key,result);cache.put(key,new Cached(texture,System.currentTimeMillis()+(texture==null?60_000:3_600_000)));});});
+    private final Map<String, Result> cache = new HashMap<>();
+    private final Set<String> pending = new HashSet<>();
+    private final Map<UUID, Request> requests = new HashMap<>();
+    private final Map<UUID, String> status = new HashMap<>();
+    private final Map<UUID, List<ProfileProperty>> originals = new HashMap<>();
+
+    public TransformationSkins(DragonUniversePlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    public String status(Player player) {
+        return status.getOrDefault(player.getUniqueId(), "BASE");
+    }
+
+    public void apply(Player player, String form) {
+        UUID id = player.getUniqueId();
+        String account = plugin.getConfig().getString("transformation-skins.usernames." + form, "");
+        boolean enabled = plugin.getConfig().getBoolean("transformation-skins.enabled", true);
+        if (!enabled || account.isBlank()) {
+            restore(player);
+            status.putIfAbsent(id, enabled ? "NO_MAPPING " + form : "DISABLED");
+            return;
         }
-        pending.get(key).whenComplete((texture,error)->{if(plugin.isEnabled())Bukkit.getScheduler().runTask(plugin,()->finish(p,form,token,error==null?texture:null));});
+
+        Request request = new Request(form, account);
+        requests.put(id, request);
+        status.put(id, "LOOKING_UP " + account);
+        String key = account.toLowerCase(Locale.ROOT);
+        Result cached = cache.get(key);
+        if (cached != null && cached.expires() > System.currentTimeMillis()) {
+            finish(player, request, cached);
+        } else if (pending.add(key)) {
+            PlayerProfile lookup = Bukkit.getOnlineMode() ? Bukkit.createProfile(account) : null;
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                Result result = resolve(account, lookup);
+                if (plugin.isEnabled()) {
+                    Bukkit.getScheduler().runTask(plugin, () -> completeLookup(key, result));
+                }
+            });
+        }
     }
-    private void finish(Player p,String form,Object token,ProfileProperty texture){
-        UUID id=p.getUniqueId();if(!p.isOnline()||requests.get(id)!=token||!com.kodari.dragonuniverse.form.Kaioken.skin(plugin.profile(p)).equals(form))return;
+
+    private static Result resolve(String account, PlayerProfile lookup) {
+        try {
+            ProfileProperty property;
+            if (lookup == null) {
+                var skin = MojangSkinLookup.lookup(account);
+                property = new ProfileProperty("textures", skin.value(), skin.signature());
+            } else {
+                lookup.complete(true);
+                property = lookup.getProperties().stream()
+                        .filter(p -> p.getName().equals("textures") && p.isSigned())
+                        .findFirst().orElseThrow(() -> new IOException("Paper returned no signed textures"));
+            }
+            return new Result(property, "", System.currentTimeMillis() + 3_600_000);
+        } catch (IOException | RuntimeException error) {
+            return new Result(null, error.getMessage(), System.currentTimeMillis() + 60_000);
+        }
+    }
+
+    private void completeLookup(String key, Result result) {
+        pending.remove(key);
+        cache.values().removeIf(entry -> entry.expires() <= System.currentTimeMillis());
+        cache.put(key, result);
+        if (result.texture() == null) {
+            plugin.getLogger().warning("Skin lookup for " + key + " failed: " + result.error());
+        }
+        // Only current requests are retained, even if a player switches forms repeatedly.
+        for (UUID id : new ArrayList<>(requests.keySet())) {
+            Request request = requests.get(id);
+            if (request != null && key.equalsIgnoreCase(request.account())) {
+                Player player = Bukkit.getPlayer(id);
+                if (player != null) finish(player, request, result);
+            }
+        }
+    }
+
+    private void finish(Player player, Request request, Result result) {
+        UUID id = player.getUniqueId();
+        if (!requests.remove(id, request) || !player.isOnline()
+                || !request.form().equals(Kaioken.skin(plugin.profile(player)))) return;
+
+        if (result.texture() == null) {
+            restore(player);
+            status.merge(id, "LOOKUP_FAILED " + request.account() + " (" + result.error() + ")",
+                    (restoration, lookup) -> lookup + ", " + restoration);
+            player.sendMessage("Transformation active, but its skin is unavailable.");
+            return;
+        }
+
+        PlayerProfile profile = player.getPlayerProfile().clone();
+        originals.computeIfAbsent(id, ignored -> profile.getProperties().stream()
+                .filter(property -> property.getName().equals("textures")).toList());
+        profile.removeProperty("textures");
+        profile.setProperty(result.texture());
+        try {
+            player.setPlayerProfile(profile);
+            status.put(id, "PROFILE_SET " + request.form() + " (" + request.account() + ")");
+        } catch (RuntimeException error) {
+            restore(player);
+            status.merge(id, "APPLY_FAILED " + request.account(), (restoration, apply) -> apply + ", " + restoration);
+            plugin.getLogger().warning("Could not apply " + request.form() + " skin: " + error.getMessage());
+        }
+    }
+
+    public void restore(Player player) {
+        UUID id = player.getUniqueId();
         requests.remove(id);
-        if(texture==null){plugin.getLogger().warning("No signed skin textures for form "+form+" (configured account: "+plugin.getConfig().getString("transformation-skins.usernames."+form,"")+") for "+p.getName());restore(p);p.sendMessage("Transformation active, but its skin is unavailable: check server profile lookup/network.");return;}
-        PlayerProfile profile=p.getPlayerProfile().clone();profile.removeProperty("textures");profile.setProperty(texture);
-        try{p.setPlayerProfile(profile);changed.add(id);}catch(RuntimeException ex){restore(p);plugin.getLogger().warning("Could not apply transformation skin: "+ex.getMessage());}
+        status.remove(id);
+        List<ProfileProperty> original = originals.get(id);
+        if (original == null) return;
+        try {
+            PlayerProfile current = player.getPlayerProfile().clone();
+            current.removeProperty("textures");
+            original.forEach(current::setProperty);
+            player.setPlayerProfile(current);
+            originals.remove(id);
+        } catch (RuntimeException error) {
+            status.put(id, "RESTORE_FAILED");
+            plugin.getLogger().warning("Could not restore skin for " + player.getName() + ": " + error.getMessage());
+        }
     }
-    public void restore(Player p){
-        UUID id=p.getUniqueId();requests.remove(id);PlayerProfile original=originals.remove(id);
-        if(changed.remove(id)&&original!=null){try{PlayerProfile current=p.getPlayerProfile().clone();current.removeProperty("textures");original.getProperties().stream().filter(prop->prop.getName().equals("textures")).forEach(current::setProperty);p.setPlayerProfile(current);}catch(RuntimeException ex){plugin.getLogger().warning("Could not restore skin for "+p.getName()+": "+ex.getMessage());}}
+
+    /** Called after the final restoration attempt on quit. */
+    public void forget(UUID id) {
+        requests.remove(id);
+        originals.remove(id);
+        status.remove(id);
     }
 }

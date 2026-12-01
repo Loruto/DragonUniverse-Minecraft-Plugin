@@ -23,6 +23,20 @@ public final class ModelDisplays {
   return loc.getWorld().spawn(loc,ItemDisplay.class,d->{d.setPersistent(false);d.setInvulnerable(true);d.setGravity(false);d.setVisibleByDefault(false);d.setItemStack(item);d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);d.setTeleportDuration(2);d.setViewRange(1.0f);d.setTransformation(new Transformation(new Vector3f(),new Quaternionf(),new Vector3f(scale),new Quaternionf()));});
  }
  private void visibility(ItemDisplay d,Player owner){Set<UUID> old=visible.computeIfAbsent(d.getUniqueId(),k->new HashSet<>());Set<UUID> next=new HashSet<>();for(Player viewer:d.getWorld().getPlayers()){boolean show=plugin.hasPack(viewer)&&viewer.getLocation().distanceSquared(d.getLocation())<=2304&&(owner==null||(viewer!=owner||plugin.getConfig().getBoolean("visual.self-cosmetics",true))&&viewer.canSee(owner));if(show){next.add(viewer.getUniqueId());if(!old.contains(viewer.getUniqueId()))viewer.showEntity(plugin,d);}}for(UUID id:old)if(!next.contains(id)){Player viewer=Bukkit.getPlayer(id);if(viewer!=null)viewer.hideEntity(plugin,d);}visible.put(d.getUniqueId(),next);}
+ public String describe(Player owner) {
+  Map<String, ItemDisplay> parts = cosmetics.get(owner.getUniqueId());
+  if (parts == null || parts.isEmpty()) return "none";
+  var entries = new ArrayList<String>();
+  for (var entry : parts.entrySet()) {
+   ItemDisplay display = entry.getValue();
+   if (!display.isValid()) continue;
+   Set<UUID> viewers = visible.getOrDefault(display.getUniqueId(), Set.of());
+   entries.add(entry.getKey() + " (viewers=" + viewers.size()
+       + ", self=" + viewers.contains(owner.getUniqueId()) + ")");
+  }
+  Collections.sort(entries);
+  return entries.isEmpty() ? "none" : String.join(", ", entries);
+ }
  public void clear(Player p){var parts=cosmetics.remove(p.getUniqueId());if(parts!=null)parts.values().forEach(this::remove);}
  public void tick(){
   frame++;
