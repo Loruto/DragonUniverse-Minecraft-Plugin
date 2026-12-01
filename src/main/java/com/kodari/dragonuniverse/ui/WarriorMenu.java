@@ -83,10 +83,94 @@ public final class WarriorMenu implements Listener {
   }:null,"No character data is changed until you enter a valid name.");
   go(h,32,Material.RED_DYE,"Choose another race","character");back(h,"character");
  }
- private void button(Holder h,int slot,Material m,String name,Consumer<Player> action,String... lore){var i=new ItemStack(m);var meta=i.getItemMeta();meta.displayName(Component.text(name,NamedTextColor.GOLD));meta.lore(Arrays.stream(lore).map(s->(Component)Component.text(s,NamedTextColor.GRAY)).toList());i.setItemMeta(meta);h.inventory.setItem(slot,i);if(action!=null)h.actions.put(slot,action);}
+ private void button(Holder h,int slot,Material m,String name,Consumer<Player> action,String... lore){var i=new ItemStack(m);var meta=i.getItemMeta();meta.displayName(Component.text(name,NamedTextColor.GOLD));meta.lore(Arrays.stream(lore).map(s->(Component)net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize("§7"+s)).toList());i.setItemMeta(meta);h.inventory.setItem(slot,i);if(action!=null)h.actions.put(slot,action);}
  private void go(Holder h,int slot,Material m,String name,String page,String... lore){button(h,slot,m,name,p->open(p,page),lore);}
  private void cmd(Holder h,int slot,Material m,String name,String command,String... lore){button(h,slot,m,name,p->{p.closeInventory();p.performCommand(command);},lore);}
  private void back(Holder h,String page){go(h,49,Material.ARROW,"Back",page);}
+ private void formPage(Holder h,Player p,Profile d){
+  frame(h);
+  button(h,4,Material.NETHER_STAR,"Transformation tree",null,"Active: "+Kaioken.label(d),"Ki: "+d.kiLabel(),"Saiyan path: "+d.saiyanPath,"Green = unlocked | gold = choose | red = excluded");
+  cmd(h,10,Material.MILK_BUCKET,"Base Form","transform base",ProgressionView.bar(d.mastery.getOrDefault("base",0),100),"Returns to base and disables Kaioken.");
+  if(d.race==Profile.Race.SAIYAN){
+   button(h,14,Material.ORANGE_STAINED_GLASS_PANE,"Primal path",null,"SSJ3 -> SSJ4");
+   button(h,31,Material.LIGHT_BLUE_STAINED_GLASS_PANE,"Divine path",null,"SSJ3 -> God -> Blue","Mutually exclusive with SSJ4.");
+  }
+  for(var node:ProgressionView.nodes(d)){
+   String id=node.id();
+   var state=ProgressionView.state(d,id);
+   Material icon=switch(state){case ACTIVE->Material.ENCHANTED_GOLDEN_APPLE;case UNLOCKED->Material.LIME_DYE;case CHOICE->Material.GOLD_INGOT;case EXCLUDED->Material.RED_DYE;case LOCKED->Material.GRAY_DYE;};
+   var lore=new ArrayList<String>();
+   lore.add(state.toString());
+   lore.add("Mastery: "+ProgressionView.bar(d.mastery.getOrDefault(id,0),100));
+   lore.add("Power multiplier: x"+Forms.ALL.get(id).multiplier());
+   lore.addAll(ProgressionView.requirements(d,id));
+   if(state==ProgressionView.State.CHOICE)lore.add("Click to review the permanent choice.");
+   else if(state==ProgressionView.State.UNLOCKED)lore.add("Click to activate (20 Ki; Androids free).");
+   Consumer<Player> action=null;
+   if(state==ProgressionView.State.CHOICE)action=q->open(q,"confirm_"+id);
+   if(state==ProgressionView.State.UNLOCKED)action=q->{q.closeInventory();q.performCommand("transform "+id);};
+   button(h,node.slot(),icon,ProgressionView.label(id),action,lore.toArray(String[]::new));
+  }
+  go(h,16,Material.REDSTONE,"Kaioken","kaioken","Independent technique; stacks except with Ultra Instinct.");
+  go(h,46,Material.ENCHANTED_BOOK,"Mastery","mastery","View form and technique training.");
+  back(h,"main");
+ }
+ private void confirmPath(Holder h,Profile d,String id){
+  frame(h);
+  boolean primal=id.equals("super_saiyan_4");
+  button(h,4,Material.NETHER_STAR,"Permanent Saiyan path",null,"This choice cannot be undone through normal progression.");
+  button(h,20,Material.LIME_DYE,primal?"Unlock Primal: SSJ4":"Unlock Divine: God / Blue",null,"SSJ3 mastery: "+ProgressionView.bar(d.mastery.getOrDefault("super_saiyan_3",0),100));
+  button(h,24,Material.RED_DYE,primal?"Lose access to God and Blue":"Lose access to SSJ4",null,"Kaioken and Ultra Instinct remain independent.");
+  if(Forms.canChoose(d,id))button(h,31,Material.GOLD_INGOT,"Confirm permanent path",q->{
+   if(Forms.canChoose(plugin.profile(q),id))q.performCommand("transform choose "+id);
+   open(q,"forms");
+  },"Choose "+(primal?"Primal":"Divine"));
+  else button(h,31,Material.GRAY_DYE,"Choice unavailable",null,Forms.requirements(d,id));
+  back(h,"forms");
+ }
+ private void masteryPage(Holder h,Profile d,boolean techniques){
+  frame(h);
+  if(techniques){
+   button(h,4,Material.NETHER_STAR,"Technique mastery",null,"Use attacks against hostile mobs to train them.");
+   int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29};
+   for(int i=0;i<TechniqueMenu.IDS.size();i++){
+    String id=TechniqueMenu.IDS.get(i);
+    boolean known=com.kodari.dragonuniverse.combat.TechniqueProgression.unlocked(d,id);
+    button(h,slots[i],known?Material.FIRE_CHARGE:Material.GRAY_DYE,TechniqueMenu.NAMES.get(i),null,
+     "Mastery: "+ProgressionView.bar(d.techniqueMastery.getOrDefault(id,0),100),
+     com.kodari.dragonuniverse.combat.TechniqueProgression.requirements(d,id));
+   }
+   go(h,40,Material.ENCHANTED_BOOK,"Form mastery","mastery");
+  }else{
+   button(h,4,Material.NETHER_STAR,"Form mastery",null,"Train by fighting hostile mobs in the relevant form.");
+   button(h,10,Material.BOOK,"Base Form",null,ProgressionView.bar(d.mastery.getOrDefault("base",0),100));
+   for(var node:ProgressionView.nodes(d)){
+    String id=node.id();
+    button(h,node.slot(),Material.BOOK,ProgressionView.label(id),null,ProgressionView.bar(d.mastery.getOrDefault(id,0),100),ProgressionView.state(d,id).toString());
+   }
+   button(h,16,Material.REDSTONE,"Kaioken mastery",null,ProgressionView.bar(d.mastery.getOrDefault("kaioken",0),100));
+   button(h,34,Material.SHIELD,"Instinct training",null,ProgressionView.bar(d.mastery.getOrDefault("instinct",0),30),"Perfect guard in unboosted base against hostile mobs.");
+   go(h,46,Material.FIRE_CHARGE,"Technique mastery","technique_mastery");
+  }
+  back(h,"main");
+ }
+ private void kaiokenPage(Holder h,Profile d){
+  frame(h);
+  button(h,4,Material.NETHER_STAR,"Kaioken",null,"Mastery: "+ProgressionView.bar(d.mastery.getOrDefault("kaioken",0),100),"Body strain: "+ProgressionView.bar(d.strain,100),"Requires 20% base mastery to unlock normally.");
+  int k=11;
+  for(int tier:Kaioken.TIERS){
+   var info=Kaioken.tier(tier);
+   String status=ProgressionView.kaiokenStatus(d,tier);
+   boolean unlocked=status.equals("UNLOCKED");
+   button(h,k++,unlocked?Material.REDSTONE:status.equals("ACTIVE")?Material.ENCHANTED_GOLDEN_APPLE:Material.GRAY_DYE,"Kaioken x"+tier,
+    unlocked?q->{q.closeInventory();q.performCommand("kaioken "+tier);}:null,
+    status,"Required Kaioken mastery: "+(info.mastery()==0?"0% (base unlock required)":ProgressionView.bar(d.mastery.getOrDefault("kaioken",0),info.mastery())),
+    "Power multiplier: x"+info.multiplier(),d.infiniteKi()?"Ki drain: none":"Base Ki drain: "+info.ki(),
+    "Base stamina drain: "+info.stamina(),"Health and body strain increase at higher tiers.");
+  }
+  cmd(h,31,Material.MILK_BUCKET,"Disable Kaioken","kaioken off");
+  back(h,"forms");
+ }
  public void open(Player p,String screen){if(p.isDead()||plugin.fusions().active(p))return;boolean admin=screen.startsWith("admin");if(admin&&!p.hasPermission("dragonuniverse.admin"))return;var d=plugin.profile(p);if(!admin&&screen.equals("main")&&(d.race==null||d.characterName.isBlank())){open(p,"character");return;}String title=screen.equals("character")?(CharacterCreation.complete(d)?"Warrior profile":"Character creation"):screen.startsWith("race_confirm_")?"Confirm race":screen.replace('_',' ');
  var h=page(p,title,admin);
  if(screen.startsWith("race_confirm_")){
@@ -95,10 +179,10 @@ public final class WarriorMenu implements Listener {
  switch(screen){
  case "main" -> {button(h,4,Material.NETHER_STAR,"Warrior profile",null,"Level "+d.level(),"Race: "+d.race,"Power: "+(long)d.power());go(h,10,Material.PLAYER_HEAD,"Character","character");cmd(h,11,Material.IRON_SWORD,"Attributes","stats");go(h,12,Material.BLAZE_POWDER,"Transformations","forms");cmd(h,13,Material.FIRE_CHARGE,"Techniques","techniques");go(h,14,Material.BOOK,"Training","training");go(h,15,Material.WRITABLE_BOOK,"Story campaign","story");go(h,16,Material.GOLD_NUGGET,"Dragon Balls","wishes");go(h,20,Material.ENDER_PEARL,"Fusion","fusion");go(h,21,Material.COMPASS,"Planets","planets");go(h,22,Material.GOLDEN_SWORD,"Tournaments","tournament");go(h,23,Material.REDSTONE,"Power & combat","power");go(h,24,Material.ENCHANTED_BOOK,"Mastery","mastery");cmd(h,31,Material.CHEST,"Equipment recipes","equipment");go(h,30,Material.EXPERIENCE_BOTTLE,"Progression","progression");cmd(h,32,Material.WRITTEN_BOOK,"Warrior guide","tutorial","Learn how to play DragonUniverse");if(p.hasPermission("dragonuniverse.admin"))go(h,40,Material.COMMAND_BLOCK,"Administration","admin");}
  case "character" -> characterPage(h,p,d);
- case "progression" -> {button(h,4,Material.EXPERIENCE_BOTTLE,"Level "+d.level(),null,"XP: "+com.kodari.dragonuniverse.character.Stats.xpIntoLevel(d.xp)+" / "+com.kodari.dragonuniverse.character.Stats.xpForNext(d.xp),"Attribute points: "+d.points,"Saiyan path: "+d.saiyanPath);go(h,20,Material.BLAZE_POWDER,"Transformation requirements","forms");go(h,21,Material.BOOK,"Mastery progress","mastery");cmd(h,22,Material.FIRE_CHARGE,"Technique requirements","techniques");go(h,23,Material.WRITABLE_BOOK,"Campaign progress","story");go(h,24,Material.IRON_BLOCK,"Training progress","training");cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","Tutorial and command reference");back(h,"main");}
- case "forms" -> {int k=9;for(String f:new TreeSet<>(Forms.ALL.keySet())){if(f.equals("kaioken"))continue;boolean eligible=Forms.canChoose(d,f);button(h,k++,Forms.unlock(d,f)?Material.BLAZE_POWDER:Material.GRAY_DYE,f.replace('_',' '),q->{if(eligible)open(q,"confirm_"+f);else{q.closeInventory();q.performCommand("transform "+f);}},Forms.requirements(d,f),"Mastery: "+d.mastery.getOrDefault(f,0)+"%",d.form.equals(f)?"ACTIVE":"Click to activate / choose path");}cmd(h,35,Material.MILK_BUCKET,"Return to base","transform base");go(h,40,Material.REDSTONE,"Kaioken","kaioken");back(h,"main");}
- case "confirm_super_saiyan_4","confirm_super_saiyan_god" -> {String f=screen.substring(8);cmd(h,22,Material.LIME_DYE,"Confirm permanent path","transform choose "+f,"This permanently excludes the opposing Saiyan branch.");back(h,"forms");}
- case "kaioken" -> {int k=11;for(int tier:Kaioken.TIERS)cmd(h,k++,Kaioken.unlocked(d,tier)?Material.REDSTONE:Material.GRAY_DYE,"Kaioken x"+tier,"kaioken "+tier,"Required mastery: "+Kaioken.tier(tier).mastery()+"%",d.infiniteKi()?"Health and stamina strain (no Ki drain)":"Health, stamina and Ki strain");cmd(h,31,Material.MILK_BUCKET,"Disable Kaioken","kaioken off");back(h,"forms");}
+ case "progression" -> {button(h,4,Material.EXPERIENCE_BOTTLE,"Level "+d.level(),null,"XP: "+com.kodari.dragonuniverse.character.Stats.xpIntoLevel(d.xp)+" / "+com.kodari.dragonuniverse.character.Stats.xpForNext(d.xp),"Attribute points: "+d.points,"Saiyan path: "+d.saiyanPath);go(h,20,Material.BLAZE_POWDER,"Transformation requirements","forms");go(h,21,Material.BOOK,"Mastery progress","mastery");go(h,33,Material.ENCHANTED_BOOK,"Technique mastery","technique_mastery");cmd(h,22,Material.FIRE_CHARGE,"Technique requirements","techniques");go(h,23,Material.WRITABLE_BOOK,"Campaign progress","story");go(h,24,Material.IRON_BLOCK,"Training progress","training");cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","Tutorial and command reference");back(h,"main");}
+ case "forms" -> formPage(h,p,d);
+ case "confirm_super_saiyan_4","confirm_super_saiyan_god" -> confirmPath(h,d,screen.substring(8));
+ case "kaioken" -> kaiokenPage(h,d);
  case "training" -> {int k=10;for(String t:new TreeSet<>(RpgRules.TRAINING.keySet()))cmd(h,k++,Material.BOOK,t,"specialtrain "+t,"Completed: "+d.specialTraining.getOrDefault(t,0)+"/10");cmd(h,20,Material.EXPERIENCE_BOTTLE,"Claim combat training","training claim",d.trainingKills+"/5 kills");cmd(h,21,Material.IRON_BLOCK,"Gravity session","training gravity");cmd(h,22,Material.BARRIER,"Cancel session","specialtrain cancel");back(h,"main");}
  case "story" -> {var stage=RpgRules.stage(d);button(h,13,Material.WRITABLE_BOOK,stage==null?"Campaign complete":stage.saga(),null,stage==null?"All encounters completed":stage.boss()+" | Level "+d.level()+"/"+stage.level()+" | Kills "+d.campaignKills+"/"+stage.kills());cmd(h,21,Material.IRON_SWORD,"Fight boss","campaign fight");cmd(h,23,Material.BARRIER,"Abandon encounter","campaign abandon");back(h,"main");}
  case "wishes" -> {cmd(h,13,Material.COMPASS,"Check collected stars","dragonball");cmd(h,20,Material.NETHER_STAR,"Unlock potential","dragonball wish potential");cmd(h,22,Material.GOLDEN_APPLE,"Restoration","dragonball wish restore");cmd(h,24,Material.EXPERIENCE_BOTTLE,"Experience","dragonball wish training");back(h,"main");}
@@ -107,7 +191,7 @@ public final class WarriorMenu implements Listener {
  case "planets" -> {var section=plugin.getConfig().getConfigurationSection("adventure.planets");int k=9;if(section!=null)for(String id:section.getKeys(false)){if(k>=45)break;cmd(h,k++,Material.ENDER_PEARL,id,"planet "+id);}back(h,"main");}
  case "tournament" -> {cmd(h,20,Material.GOLDEN_SWORD,"Join tournament","tournament join");cmd(h,22,Material.BOOK,"Status","tournament status");cmd(h,24,Material.BARRIER,"Leave","tournament leave");back(h,"main");}
  case "power" -> {int k=9;for(int n=10;n<=100;n+=10)cmd(h,k++,Material.REDSTONE,"Release "+n+"%","power "+n);cmd(h,23,Material.FEATHER,"Toggle flight","kifly");cmd(h,24,Material.BLAZE_POWDER,d.infiniteKi()?"Infinite Ki":"Charge Ki","ki charge");cmd(h,25,Material.IRON_SWORD,"Aerial launch","aerial launch");back(h,"main");}
- case "mastery" -> {int k=9;for(String f:new TreeSet<>(Forms.ALL.keySet()))button(h,k++,Material.BOOK,f.replace('_',' '),null,"Mastery: "+d.mastery.getOrDefault(f,0)+"%");back(h,"main");}
+ case "mastery","technique_mastery" -> masteryPage(h,d,screen.equals("technique_mastery"));
  case "admin" -> {go(h,10,Material.TNT,"Terrain settings","admin_terrain");go(h,12,Material.REDSTONE,"Performance","admin_performance");go(h,14,Material.PLAYER_HEAD,"Manage players","admin_players");cmd(h,20,Material.ZOMBIE_HEAD,"Spawn boss","duadmin spawnboss");cmd(h,22,Material.BOOK,"Spawn master","duadmin spawnmaster");cmd(h,24,Material.IRON_BLOCK,"Set gravity room","duadmin setgravity");back(h,"main");}
  case "admin_terrain" -> {var c=plugin.getConfig();cmd(h,13,Material.TNT,"Terrain: "+c.getBoolean("terrain.enabled"),"duadmin terrain global "+(c.getBoolean("terrain.enabled")?"off":"on"));int k=19;for(int radius=1;radius<=5;radius++)cmd(h,k++,Material.STONE,"Radius "+radius,"duadmin terrain radius "+radius);cmd(h,30,Material.GRASS_BLOCK,"Enable current world","duadmin terrain world "+p.getWorld().getName()+" on");cmd(h,32,Material.BARRIER,"Exclude current world","duadmin terrain world "+p.getWorld().getName()+" off");back(h,"admin");}
  case "admin_performance" -> {int k=20;for(String quality:List.of("low","balanced","high"))button(h,k++,Material.REDSTONE,quality,q->{var c=plugin.getConfig();int interval=quality.equals("low")?20:quality.equals("high")?4:8;c.set("visual.aura-interval",interval);c.set("visual.aura-particles",quality.equals("low")?2:quality.equals("high")?6:4);c.set("combat.trail-interval",quality.equals("low")?3:quality.equals("high")?1:2);c.set("combat.max-shots",quality.equals("low")?16:quality.equals("high")?48:24);plugin.saveConfig();open(q,"admin_performance");});back(h,"admin");}
