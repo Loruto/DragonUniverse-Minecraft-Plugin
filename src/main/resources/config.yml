@@ -58,6 +58,11 @@ visual:
   menu-icons-manual: false # Enable only for clients with the new Beta 13 pack
   energy-models: true
   continuous-beams: true # Stretch existing models along simulated beam paths
+  charge-models: true
+  max-charge-models: 12
+  projectile-scaling: true
+  cinematic-impacts: true
+  impact-particle-budget: 96 # Additional impact particles per tick
   shenron-model: true
 
 # Signed Minecraft textures are resolved asynchronously. Blank = base skin.

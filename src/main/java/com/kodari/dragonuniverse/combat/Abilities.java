@@ -24,6 +24,7 @@ public final class Abilities {
     private record Step(Shot shot,Vector delta,RayTraceResult hit,boolean unloaded) {}
     private final DragonUniversePlugin plugin;
     private final TerrainDamage terrain;
+    private final CombatVisuals effects;
     private final Map<UUID,Map<String,Long>> cooldowns=new HashMap<>();
     private final Map<UUID,Charge> charges=new HashMap<>();
     private final List<Shot> shots=new ArrayList<>();
@@ -40,7 +41,7 @@ public final class Abilities {
     private void end(Struggle c){struggles.remove(c.a.owner,c);struggles.remove(c.b.owner,c);removeVisual(c.a);removeVisual(c.b);}
     private void tickStruggles(){for(Struggle c:new HashSet<>(struggles.values())){Player a=Bukkit.getPlayer(c.a.owner),b=Bukkit.getPlayer(c.b.owner);if(!valid(a,c.a)||!valid(b,c.b)||!plugin.adventures().canInteractCombat(c.a.owner,c.b.owner)||!loaded(c.center)||a.getLocation().distanceSquared(c.center)>4096||b.getLocation().distanceSquared(c.center)>4096){end(c);continue;}render(c.a,c.center.toVector());render(c.b,c.center.toVector());if(tick%5==0){dust(c.center.getWorld(),c.center,Color.WHITE,2,12,.3);}if(tick<c.end)continue;end(c);boolean tie=CombatMath.tied(c.a.power,c.b.power);if(tie){a.sendMessage("Beam struggle: stalemate!");b.sendMessage("Beam struggle: stalemate!");continue;}Shot win=c.a.power>c.b.power?c.a:c.b,lose=win==c.a?c.b:c.a;Player winner=win==c.a?a:b,loser=win==c.a?b:a;winner.sendMessage("Beam struggle won!");loser.sendMessage("Beam struggle lost!");win.power=CombatMath.clashRemainder(win.power,lose.power);win.position=c.center.toVector();win.remaining=Math.max(0,win.remaining-win.spec.speed);if(win.remaining>0&&shots.size()<Math.max(8,Math.min(128,plugin.getConfig().getInt("combat.max-shots",64))))shots.add(win);}}
 
-    public Abilities(DragonUniversePlugin plugin){this.plugin=plugin;this.terrain=new TerrainDamage(plugin);}
+    public Abilities(DragonUniversePlugin plugin){this.plugin=plugin;this.terrain=new TerrainDamage(plugin);this.effects=new CombatVisuals(plugin);}
     private Spec spec(String id){
         var c=plugin.getConfig().getConfigurationSection("abilities."+id); if(c==null)return null;
         boolean beam=Set.of("kamehameha","galickgun","finalflash","specialbeamcannon","deathbeam","masenko","dodonray","godbreaker").contains(id);
@@ -53,7 +54,7 @@ public final class Abilities {
     private double cost(Profile p,Spec s,double factor){return Math.max(5,s.damage*1.5*Stats.kiEfficiency(p))*RacialTraits.kiCost(p)*(1+(factor-1)*.5);}
     private boolean ready(UUID id,Spec s){return cooldowns.getOrDefault(id,Map.of()).getOrDefault(s.id,0L)<=tick;}
     public boolean charging(UUID id){return charges.containsKey(id);}
-    public void cancelCharge(UUID id){charges.remove(id);}
+    public void cancelCharge(UUID id){charges.remove(id);effects.clearCharge(id);}
     public void activate(Player player,String id){
         var p=plugin.profile(player);var s=spec(id);UUID owner=player.getUniqueId();if(s==null||p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR)return;
         if(struggles.containsKey(owner)){player.sendMessage("Use /clash to boost your current beam.");return;}
@@ -64,7 +65,7 @@ public final class Abilities {
             if(id.equals("energybarrier")){barriers.put(owner,tick+80);player.sendMessage("Energy barrier: 4 seconds of reduced incoming combat damage.");}else{player.setHealth(Math.min(player.getMaxHealth(),player.getHealth()+6));player.sendMessage("Healing: restored up to 6 HP.");}dust(player.getWorld(),player.getLocation().add(0,1,0),s.color,1.5f,18,.5);return;
         }
         var current=charges.get(owner);
-        if(current!=null){if(!current.spec.id.equals(id)){player.sendMessage("Cancel your current charge first: /cancelcharge");return;}charges.remove(owner);release(player,current);return;}
+        if(current!=null){if(!current.spec.id.equals(id)){player.sendMessage("Cancel your current charge first: /cancelcharge");return;}cancelCharge(owner);release(player,current);return;}
         if(!ready(owner,s)||!p.hasKi(cost(p,s,1))){player.sendMessage("Technique cooling down or insufficient Ki.");return;}
         if(s.charge==0){launch(player,s,1);return;}
         charges.put(owner,new Charge(s,tick,player.getWorld().getUID()));player.playSound(player.getLocation(),"dragonuniverse:charge",.7f,1);player.sendMessage("Charging "+id+" — activate again to release; /cancelcharge to cancel.");
@@ -102,7 +103,14 @@ public final class Abilities {
             // directly onto the beam axis, without depending on entity yaw conventions.
             Quaternionf rotation=new Quaternionf().rotationTo(0f,0f,1f,(float)axis.getX(),(float)axis.getY(),(float)axis.getZ());
             transform=new Transformation(new Vector3f(),rotation,new Vector3f((float)shape.width(),(float)shape.width(),(float)shape.lengthScale()),new Quaternionf());
-        }else at.setDirection(s.direction);
+        }else {
+            at.setDirection(s.direction);
+            if(!s.spec.beam&&plugin.getConfig().getBoolean("visual.projectile-scaling",true)){
+                var shape=EnergyVisualMath.projectile(s.spec.id,s.power);
+                var spin=new Quaternionf().rotateY(s.spec.id.equals("destructodisc")?s.age*.65f:0f);
+                transform=new Transformation(new Vector3f(),new Quaternionf(),new Vector3f((float)shape.x(),(float)shape.y(),(float)shape.z()),spin);
+            }
+        }
         if(!loaded(at)){removeVisual(s);return;}
         boolean created=s.visual==null||!s.visual.isValid();
         // Re-evaluate only periodically, including when a pack is accepted mid-fight.
@@ -149,17 +157,17 @@ public final class Abilities {
         return b!=null&&a.getTranslation().equals(b.getTranslation())&&a.getScale().equals(b.getScale())
             &&a.getLeftRotation().equals(b.getLeftRotation())&&a.getRightRotation().equals(b.getRightRotation());
     }
-    public void shutdown(){shots.forEach(this::removeVisual);shots.clear();for(Struggle c:new HashSet<>(struggles.values()))end(c);charges.clear();terrain.shutdown();}
-    public void clear(UUID id){for(Shot s:shots)s.viewers.remove(id);for(Struggle c:new HashSet<>(struggles.values())){c.a.viewers.remove(id);c.b.viewers.remove(id);}barriers.remove(id);Struggle c=struggles.get(id);if(c!=null)end(c);charges.remove(id);shots.removeIf(s->{if(!s.owner.equals(id))return false;removeVisual(s);return true;});}
+    public void shutdown(){shots.forEach(this::removeVisual);shots.clear();for(Struggle c:new HashSet<>(struggles.values()))end(c);charges.clear();effects.shutdown();terrain.shutdown();}
+    public void clear(UUID id){effects.clearCharge(id);effects.forgetViewer(id);for(Shot s:shots)s.viewers.remove(id);for(Struggle c:new HashSet<>(struggles.values())){c.a.viewers.remove(id);c.b.viewers.remove(id);}barriers.remove(id);Struggle c=struggles.get(id);if(c!=null)end(c);charges.remove(id);shots.removeIf(s->{if(!s.owner.equals(id))return false;removeVisual(s);return true;});}
     public void tick(){
-        tick++;if(!barriers.isEmpty())barriers.values().removeIf(until->until<=tick);terrain.resetBudget();if(!struggles.isEmpty())tickStruggles();
+        tick++;effects.beginTick(tick);if(!barriers.isEmpty())barriers.values().removeIf(until->until<=tick);terrain.resetBudget();if(!struggles.isEmpty())tickStruggles();
         if(tick%200==0){cooldowns.values().forEach(m->m.values().removeIf(t->t<=tick));cooldowns.values().removeIf(Map::isEmpty);}
         if(charges.isEmpty()&&shots.isEmpty())return;
         for(var entry:new ArrayList<>(charges.entrySet())){
             Player p=Bukkit.getPlayer(entry.getKey());Charge c=entry.getValue();
-            if(p==null||p.isDead()||!p.getWorld().getUID().equals(c.world)||p.getGameMode()==GameMode.SPECTATOR){charges.remove(entry.getKey());continue;}
-            if(tick-c.start>=c.spec.charge+40){charges.remove(entry.getKey());release(p,c);continue;}
-            if(tick%3==0)dust(p.getWorld(),p.getEyeLocation().add(p.getLocation().getDirection().multiply(.7)),c.spec.color,1.2f,4,.2);
+            if(p==null||!p.isOnline()||p.isDead()||!p.getWorld().getUID().equals(c.world)||p.getGameMode()==GameMode.SPECTATOR||plugin.fusions().legs(p)){cancelCharge(entry.getKey());continue;}
+            if(tick-c.start>=c.spec.charge+40){cancelCharge(entry.getKey());release(p,c);continue;}
+            effects.charge(p,c.spec.id,c.spec.color,EnergyVisualMath.progress(tick-c.start,c.spec.charge));
         }
         if(shots.isEmpty())return;
         var steps=new ArrayList<Step>();
@@ -185,7 +193,7 @@ public final class Abilities {
             Player px=Bukkit.getPlayer(x.owner),py=Bukkit.getPlayer(y.owner);
             if(valid(px,x)&&valid(py,y)&&!struggles.containsKey(x.owner)&&!struggles.containsKey(y.owner)&&struggles.size()<24){
                 x.remaining=Math.max(0,x.remaining-x.position.distance(center.toVector()));y.remaining=Math.max(0,y.remaining-y.position.distance(center.toVector()));
-                Struggle c=new Struggle(x,y,center,tick+80);struggles.put(x.owner,c);struggles.put(y.owner,c);charges.remove(x.owner);charges.remove(y.owner);
+                Struggle c=new Struggle(x,y,center,tick+80);struggles.put(x.owner,c);struggles.put(y.owner,c);cancelCharge(x.owner);cancelCharge(y.owner);
                 px.sendMessage("Beam struggle! /clash boosts power for 4 seconds (8 Ki, free for infinite-Ki fighters).");py.sendMessage("Beam struggle! /clash boosts power for 4 seconds (8 Ki, free for infinite-Ki fighters).");
             }
             dust(x.world,center,Color.WHITE,2,18,.5);x.world.spawnParticle(Particle.ELECTRIC_SPARK,center,20,.4,.4,.4,.1);x.world.playSound(center,"dragonuniverse:clash",1,1);
@@ -195,7 +203,7 @@ public final class Abilities {
             // A surviving beam proceeds along its original direction, retaining reduced power.
             double distance=step.delta.length();if(tick%Math.max(1,plugin.getConfig().getInt("combat.trail-interval",2))==0)for(double d=0;d<distance;d+=1.0){Location point=s.position.clone().add(s.direction.clone().multiply(d)).toLocation(s.world);dust(s.world,point,s.spec.color,s.spec.beam?1.4f:1.1f,1,0);dust(s.world,point,Color.WHITE,.65f,1,0);}
             s.position.add(step.delta);s.remaining-=distance;render(s);
-            if(step.hit!=null){Location impact=s.position.toLocation(s.world);dust(s.world,impact,s.spec.color,1.5f,10,.35);if(step.hit.getHitEntity() instanceof LivingEntity target){Player owner=Bukkit.getPlayer(s.owner);if(owner!=null&&!owner.isDead())plugin.energyDamage(owner,target,s.spec.id,s.power);}else if(step.hit.getHitBlock()!=null){Player owner=Bukkit.getPlayer(s.owner);if(owner!=null&&!owner.isDead()){boolean cleared=terrain.impact(owner,step.hit.getHitBlock().getLocation(),s.spec.id,s.power);if(cleared&&s.spec.beam&&s.power>=18&&s.remaining>1){s.power*=.82;s.position.add(s.direction.clone().multiply(.1));s.remaining-=.1;continue;}}}removed.add(s);}
+            if(step.hit!=null){Location impact=s.position.toLocation(s.world);dust(s.world,impact,s.spec.color,1.5f,10,.35);effects.impact(impact,s.spec.color,s.power,step.hit.getHitBlock()!=null);if(step.hit.getHitEntity() instanceof LivingEntity target){Player owner=Bukkit.getPlayer(s.owner);if(owner!=null&&!owner.isDead())plugin.energyDamage(owner,target,s.spec.id,s.power);}else if(step.hit.getHitBlock()!=null){Player owner=Bukkit.getPlayer(s.owner);if(owner!=null&&!owner.isDead()){boolean cleared=terrain.impact(owner,step.hit.getHitBlock().getLocation(),s.spec.id,s.power);if(cleared&&s.spec.beam&&s.power>=18&&s.remaining>1){s.power*=.82;s.position.add(s.direction.clone().multiply(.1));s.remaining-=.1;continue;}}}removed.add(s);}
             else if(s.remaining<.001)removed.add(s);
         }
         shots.removeIf(s->{if(!removed.contains(s))return false;Struggle c=struggles.get(s.owner);if(c==null||(c.a!=s&&c.b!=s))removeVisual(s);return true;});
