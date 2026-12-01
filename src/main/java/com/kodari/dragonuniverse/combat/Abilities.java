@@ -18,7 +18,7 @@ public final class Abilities {
     private record Charge(Spec spec,long start,UUID world) {}
     private static final class Shot {
         final UUID owner; final Spec spec; final World world; final Vector direction;
-        Vector position; final Vector visualOrigin; double remaining,power; int age; ItemDisplay visual; final Set<UUID> viewers=new HashSet<>();
+        Vector position; final Vector visualOrigin; double remaining,power; int age; ItemDisplay visual; Transformation lastTransform; final Set<UUID> viewers=new HashSet<>();
         Shot(Player p,Spec s,double power){owner=p.getUniqueId();spec=s;world=p.getWorld();position=p.getEyeLocation().toVector();direction=p.getEyeLocation().getDirection().normalize();visualOrigin=position.clone();remaining=s.range;this.power=power;}
     }
     private record Step(Shot shot,Vector delta,RayTraceResult hit,boolean unloaded) {}
@@ -79,7 +79,7 @@ public final class Abilities {
         shots.add(new Shot(player,s,power));player.playSound(player.getLocation(),"dragonuniverse:cast",1,1);player.playSound(player.getLocation(),Sound.ENTITY_BLAZE_SHOOT,.35f,1.5f);
     }
     public String chargeText(UUID id){Struggle struggle=struggles.get(id);if(struggle!=null){double own=struggle.a.owner.equals(id)?struggle.a.power:struggle.b.power;return "CLASH "+Math.round(100*own/(struggle.a.power+struggle.b.power))+"% | /clash";}var c=charges.get(id);return c==null?"":"CHARGE "+Math.min(100,(tick-c.start)*100/c.spec.charge)+"%";}
-    private void removeVisual(Shot s){if(s.visual!=null){s.visual.remove();s.visual=null;}s.viewers.clear();}
+    private void removeVisual(Shot s){if(s.visual!=null){s.visual.remove();s.visual=null;}s.lastTransform=null;s.viewers.clear();}
     private static final Set<String> STRETCHABLE=Set.of("kamehameha","galickgun","finalflash","specialbeamcannon","deathbeam","masenko","dodonray","godbreaker");
     private void render(Shot s){render(s,s.position);}
     private void render(Shot s,Vector tip){
@@ -122,6 +122,7 @@ public final class Abilities {
                 var item=new org.bukkit.inventory.ItemStack(Material.PAPER);
                 var meta=item.getItemMeta();meta.setItemModel(new NamespacedKey("dragonuniverse","energy_"+s.spec.id));item.setItemMeta(meta);
                 final Transformation initial=transform;
+                s.lastTransform=initial;
                 s.visual=s.world.spawn(at,ItemDisplay.class,d->{
                     d.setPersistent(false);d.setGravity(false);d.setInvulnerable(true);d.setVisibleByDefault(false);
                     d.setItemStack(item);d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
@@ -134,11 +135,19 @@ public final class Abilities {
             s.viewers.clear();s.viewers.addAll(next);
         }
         if(!created){
-            s.visual.teleport(at);
-            // Clash geometry is stationary unless a boost changes its thickness.
-            if(transform!=null){s.visual.setInterpolationDelay(0);s.visual.setTransformation(transform);}
-            else s.visual.setTransformation(new Transformation(new Vector3f(),new Quaternionf(),new Vector3f(1),new Quaternionf()));
+            Location old=s.visual.getLocation();
+            if(old.distanceSquared(at)>1e-8||old.getYaw()!=at.getYaw()||old.getPitch()!=at.getPitch())s.visual.teleport(at);
+            // Avoid redundant metadata writes for stationary clash beams.
+            if(transform!=null&&!sameTransform(transform,s.lastTransform)){
+                s.visual.setInterpolationDelay(0);s.visual.setTransformation(transform);s.lastTransform=transform;
+            }else if(transform==null&&s.lastTransform!=null){
+                s.visual.setTransformation(new Transformation(new Vector3f(),new Quaternionf(),new Vector3f(1),new Quaternionf()));s.lastTransform=null;
+            }
         }
+    }
+    private static boolean sameTransform(Transformation a,Transformation b){
+        return b!=null&&a.getTranslation().equals(b.getTranslation())&&a.getScale().equals(b.getScale())
+            &&a.getLeftRotation().equals(b.getLeftRotation())&&a.getRightRotation().equals(b.getRightRotation());
     }
     public void shutdown(){shots.forEach(this::removeVisual);shots.clear();for(Struggle c:new HashSet<>(struggles.values()))end(c);charges.clear();terrain.shutdown();}
     public void clear(UUID id){for(Shot s:shots)s.viewers.remove(id);for(Struggle c:new HashSet<>(struggles.values())){c.a.viewers.remove(id);c.b.viewers.remove(id);}barriers.remove(id);Struggle c=struggles.get(id);if(c!=null)end(c);charges.remove(id);shots.removeIf(s->{if(!s.owner.equals(id))return false;removeVisual(s);return true;});}
