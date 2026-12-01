@@ -9,7 +9,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BookMeta;
 import org.bukkit.persistence.PersistentDataType;
-import java.util.Arrays;
 import java.util.List;
 
 /** A vanilla written book, usable without a resource pack or completed character. */
@@ -29,6 +28,7 @@ public final class WarriorGuide {
         new Chapter("LEARN KI ATTACKS", "Open /techniques and select Ki Blast first. Right-click its focus to cast. Some attacks require charging and another click to release.\n/cancelcharge aborts.\nTrain to unlock stronger attacks."),
         new Chapter("DEFEND & CLASH", "Sneak facing an attacker to guard; time it for a perfect guard.\n/clash boosts beam struggles.\n/aerial launch, pursue, then slam and hit an airborne target. Slam costs 20 stamina; both must be airborne."),
         new Chapter("TRAIN YOUR POWER", "Defeat 5 hostile mobs, then /training claim for XP and training points. Visit a martial arts master to learn techniques.\n/specialtrain lists trials. Some require gear or a gravity room."),
+        new Chapter("RACIAL ADVANCEMENT", "Open /racial. Earn three permanent ranks with levels, training points and racial trials. Saiyans need Zenkai; Humans need base mastery. Other races use specialized training. Rank bonuses pause during fusion."),
         new Chapter("TRANSFORMATIONS", "Use /transform to see unlock requirements and select a form. Train through hostile combat.\n\nSaiyans progress from SSJ to SSJ2 and SSJ3. Other races have their own forms. /transform base ends a form."),
         new Chapter("SAIYAN PATHS", "At 100% SSJ3 mastery choose SSJ4 OR Super Saiyan God and later Blue. The choice is permanent.\n\n/transform opens the form menu. Review the confirmation before choosing."),
         new Chapter("KAIOKEN & INSTINCT", "Kaioken is independent and can stack with compatible forms. It strains your body. /kaioken list shows tiers.\n\nUltra Instinct is independent and cannot stack. Train perfect guards in unboosted base."),
@@ -47,7 +47,7 @@ public final class WarriorGuide {
         meta.author(Component.text("DragonUniverse"));
         meta.pages(CHAPTERS.stream().map(c -> (Component) Component.text(c.heading(), NamedTextColor.DARK_RED)
                 .append(Component.text("\n\n" + c.body(), NamedTextColor.BLACK))).toList());
-        meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
+        meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 2);
         book.setItemMeta(meta);
         return book;
     }
@@ -59,7 +59,16 @@ public final class WarriorGuide {
 
     /** Do not overwrite any slot or drop a guide when the inventory is full. */
     public void ensure(Player player) {
-        if (Arrays.stream(player.getInventory().getContents()).anyMatch(this::isGuide)) return;
+        boolean found=false;
+        var inventory=player.getInventory();
+        for(int slot=0;slot<inventory.getSize();slot++){
+            ItemStack item=inventory.getItem(slot);
+            if(!isGuide(item))continue;
+            found=true;
+            Byte version=item.getItemMeta().getPersistentDataContainer().get(key,PersistentDataType.BYTE);
+            if(version==null||version<2){ItemStack updated=book();updated.setAmount(item.getAmount());inventory.setItem(slot,updated);}
+        }
+        if(found)return;
         if (player.getInventory().firstEmpty() < 0) {
             player.sendMessage("Your inventory is full. Use /tutorial to read the Warrior's Guide.");
             return;

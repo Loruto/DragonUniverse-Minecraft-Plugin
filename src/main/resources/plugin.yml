@@ -1,8 +1,10 @@
 name: DragonUniverse
-version: '2.0.0-beta.12-26.3'
+version: '2.0.0-beta.15-26.3'
 main: com.kodari.dragonuniverse.DragonUniversePlugin
 api-version: '26.3'
 commands:
+  racial:
+    description: Open permanent racial advancement
   tutorial:
     description: Open the DragonUniverse warrior guide
     aliases: [duguide]

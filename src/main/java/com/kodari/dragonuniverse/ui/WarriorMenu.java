@@ -2,6 +2,7 @@ package com.kodari.dragonuniverse.ui;
 import com.kodari.dragonuniverse.DragonUniversePlugin;
 import com.kodari.dragonuniverse.character.Profile;
 import com.kodari.dragonuniverse.character.Stats;
+import com.kodari.dragonuniverse.character.RaceProgression;
 import com.kodari.dragonuniverse.combat.TechniqueProgression;
 import com.kodari.dragonuniverse.form.*;
 import com.kodari.dragonuniverse.rpg.RpgRules;
@@ -65,6 +66,7 @@ public final class WarriorMenu implements Listener {
    button(h,22,Material.LIME_DYE,"Boon: "+d.trait.replace('_',' '),null,"Assigned at character creation");
    button(h,24,Material.RED_DYE,"Flaw: "+d.flaw.replace('_',' '),null,"Assigned at character creation");
    button(h,31,Material.EXPERIENCE_BOTTLE,"Level "+d.level(),null,"Attribute points: "+d.points);
+   go(h,40,Material.NETHER_STAR,"Racial advancement","racial","Rank "+RaceProgression.rank(d)+"/3");
    back(h,"main");return;
   }
   button(h,4,Material.NETHER_STAR,"Choose your origin",null,"Step 1 of 2 — select a race","Then confirm and enter /name <name>","One random boon and flaw; no rerolls.");
@@ -185,9 +187,10 @@ public final class WarriorMenu implements Listener {
   go(h,23,Material.COMPASS,"Planets","planets","Visit configured destinations");icon(h,23,"dragon_radar");icon(h,23,"menu_planets");
   go(h,24,Material.GOLDEN_SWORD,"Tournaments","tournament","Duel and arena registration");icon(h,24,"menu_tournament");
   cmd(h,25,Material.CHEST,"Equipment recipes","equipment","Craft useful gear and consumables");icon(h,25,"battle_armor");
+  go(h,38,Material.NETHER_STAR,"Racial advancement","racial","Rank "+RaceProgression.rank(d)+"/3","Spend earned training points.");
   var objective=DashboardView.next(d);
   go(h,29,Material.COMPASS,"Next objective","progression",objective.title(),objective.detail());
-  cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","17 tutorial pages; available without the pack");icon(h,31,"menu_guide");
+  cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","18 tutorial pages; available without the pack");icon(h,31,"menu_guide");
   button(h,33,Material.PAPER,"Visual status",null,h.menuArt?"Beta 13 menu art available":h.packed?"Existing pack models active":"Vanilla icons active","Install the matching pack for models and HUD art.");
   if(p.hasPermission("dragonuniverse.admin")){go(h,40,Material.COMMAND_BLOCK,"Administration","admin");icon(h,40,"menu_admin");}
   button(h,49,Material.BARRIER,"Close",Player::closeInventory);
@@ -199,6 +202,38 @@ public final class WarriorMenu implements Listener {
   }
   return stars;
  }
+ private void racialPage(Holder h,Player p,Profile d){
+  frame(h);
+  if(d.race==null||!CharacterCreation.complete(d)||d.characterName.isBlank()){
+   go(h,22,Material.PLAYER_HEAD,"Create your character first","character");back(h,"main");return;
+  }
+  var race=d.race;
+  int rank=RaceProgression.rank(d);
+  button(h,4,raceIcon(race),CharacterCreation.card(race).label()+" advancement",null,
+    "Rank "+rank+"/3","Available training points: "+d.trainingPoints,"New rank bonuses are suspended while fused.");
+  int[] slots={20,22,24};
+  for(var tier:RaceProgression.tiers(race)){
+   boolean owned=rank>=tier.rank(),ready=RaceProgression.eligible(d,tier);
+   var lore=new ArrayList<String>();
+   lore.add(owned?"UNLOCKED":ready?"AVAILABLE":"LOCKED");
+   lore.add(tier.benefit());
+   lore.add("Level "+d.level()+"/"+tier.level());
+   lore.add("Training points: "+d.trainingPoints+"/"+tier.cost());
+   lore.add(RaceProgression.trialLabel(tier)+": "+RaceProgression.progress(d,tier)+"/"+tier.target());
+   if(ready)lore.add("Click to purchase this permanent rank.");
+   button(h,slots[tier.rank()-1],owned?Material.LIME_DYE:ready?Material.GOLD_INGOT:Material.GRAY_DYE,
+    tier.name(),ready?q->{
+     if(q.getGameMode()!=GameMode.SURVIVAL||q.isDead()||plugin.fusions().active(q)||plugin.adventures().inDuel(q)){q.sendMessage("Racial advancement requires unfused Survival outside a duel.");return;}
+     if(RaceProgression.purchase(plugin.profile(q),tier.rank(),race)){plugin.refresh(q);q.sendMessage("§aRacial rank unlocked: "+tier.name());}
+     else q.sendMessage("Rank requirements have changed.");
+     open(q,"racial");
+    }:null,lore.toArray(String[]::new));
+  }
+  go(h,30,Material.BOOK,"Training","training","Earn training points and complete racial trials.");
+  go(h,32,Material.BLAZE_POWDER,"Transformations","forms","Racial ranks do not replace form mastery.");
+  go(h,46,Material.EXPERIENCE_BOTTLE,"Progression","progression");
+  back(h,"main");
+ }
  private void progressionPage(Holder h,Profile d){
   frame(h);
   var objective=DashboardView.next(d);
@@ -209,6 +244,7 @@ public final class WarriorMenu implements Listener {
   go(h,13,Material.ENCHANTED_BOOK,"Form mastery","mastery","Base: "+ProgressionView.bar(d.mastery.getOrDefault("base",0),100));
   cmd(h,14,Material.FIRE_CHARGE,"Learn techniques","techniques",DashboardView.knownTechniques(d)+"/"+TechniqueProgression.ALL.size()+" unlocked");icon(h,14,"kiblast");
   go(h,15,Material.BOOK,"Technique mastery","technique_mastery","Train attacks against hostile mobs");
+  go(h,19,Material.NETHER_STAR,"Racial advancement","racial","Rank "+RaceProgression.rank(d)+"/3");
   go(h,21,Material.IRON_BLOCK,"Training","training","Combat challenge: "+d.trainingKills+"/5","Training points: "+d.trainingPoints);icon(h,21,"training_weights");
   go(h,23,Material.WRITABLE_BOOK,"Story campaign","story",DashboardView.campaignLabel(d),"Chapters complete: "+Math.max(0,Math.min(RpgRules.STAGES.size(),d.campaignStage))+"/"+RpgRules.STAGES.size());
   cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","Learn the rules at your own pace");
@@ -347,6 +383,7 @@ public final class WarriorMenu implements Listener {
  case "main" -> mainPage(h,p,d);
  case "character" -> characterPage(h,p,d);
  case "progression" -> progressionPage(h,d);
+ case "racial" -> racialPage(h,p,d);
  case "forms" -> formPage(h,p,d);
  case "confirm_super_saiyan_4","confirm_super_saiyan_god" -> confirmPath(h,d,screen.substring(8));
  case "kaioken" -> kaiokenPage(h,d);

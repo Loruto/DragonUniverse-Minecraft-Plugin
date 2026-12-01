@@ -2,6 +2,7 @@ package com.kodari.dragonuniverse.ui;
 
 import com.kodari.dragonuniverse.character.Profile;
 import com.kodari.dragonuniverse.character.Stats;
+import com.kodari.dragonuniverse.character.RaceProgression;
 import com.kodari.dragonuniverse.combat.TechniqueProgression;
 import com.kodari.dragonuniverse.rpg.RpgRules;
 import com.kodari.dragonuniverse.form.Forms;
@@ -27,6 +28,8 @@ public final class DashboardView {
             return new Objective("Spend attribute points",p.points+" available in Attributes.");
         if(Forms.canChoose(p,"super_saiyan_4") || Forms.canChoose(p,"super_saiyan_god"))
             return new Objective("Choose your Saiyan path","Review Primal or Divine in Transformations.");
+        var tier=RaceProgression.next(p);
+        if(RaceProgression.eligible(p,tier))return new Objective("Advance your race","Unlock "+tier.name()+" in /racial.");
         var stage = RpgRules.stage(p);
         if(stage==null)
             return new Objective("Continue your training","Master techniques and forms, or enter tournaments.");
