@@ -22,7 +22,50 @@ public final class ModelDisplays {
   ItemStack item=new ItemStack(Material.PAPER);var meta=item.getItemMeta();meta.setItemModel(new NamespacedKey("dragonuniverse",model));item.setItemMeta(meta);
   return loc.getWorld().spawn(loc,ItemDisplay.class,d->{d.setPersistent(false);d.setInvulnerable(true);d.setGravity(false);d.setVisibleByDefault(false);d.setItemStack(item);d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);d.setTeleportDuration(2);d.setViewRange(1.0f);d.setTransformation(new Transformation(new Vector3f(),new Quaternionf(),new Vector3f(scale),new Quaternionf()));});
  }
- private void visibility(ItemDisplay d,Player owner){Set<UUID> old=visible.computeIfAbsent(d.getUniqueId(),k->new HashSet<>());Set<UUID> next=new HashSet<>();for(Player viewer:d.getWorld().getPlayers()){boolean show=plugin.hasPack(viewer)&&viewer.getLocation().distanceSquared(d.getLocation())<=2304&&(owner==null||(viewer!=owner||plugin.getConfig().getBoolean("visual.self-cosmetics",true))&&viewer.canSee(owner));if(show){next.add(viewer.getUniqueId());if(!old.contains(viewer.getUniqueId()))viewer.showEntity(plugin,d);}}for(UUID id:old)if(!next.contains(id)){Player viewer=Bukkit.getPlayer(id);if(viewer!=null)viewer.hideEntity(plugin,d);}visible.put(d.getUniqueId(),next);}
+ /** Determine viewers once per cosmetic owner, not once for every model. */
+ static Set<UUID> eligibleViewers(DragonUniversePlugin plugin, Location origin, Player owner) {
+  Set<UUID> next = new HashSet<>();
+  boolean selfCosmetics = plugin.getConfig().getBoolean("visual.self-cosmetics", true);
+  UUID ownerId = owner == null ? null : owner.getUniqueId();
+  for (Player viewer : origin.getWorld().getPlayers()) {
+   UUID viewerId = viewer.getUniqueId();
+   if (!plugin.hasPack(viewer) || viewer.getLocation().distanceSquared(origin) > 2304) continue;
+   if (ownerId != null) {
+    // Self visibility is explicit, rather than dependent on canSee(self).
+    if (ownerId.equals(viewerId)) {
+     if (!selfCosmetics) continue;
+    } else if (!viewer.canSee(owner)) continue;
+   }
+   next.add(viewerId);
+  }
+  return next;
+ }
+ private void visibility(ItemDisplay display, Set<UUID> next) {
+  Set<UUID> old = visible.getOrDefault(display.getUniqueId(), Set.of());
+  for (UUID id : next) if (!old.contains(id)) {
+   Player viewer = Bukkit.getPlayer(id);
+   if (viewer != null) viewer.showEntity(plugin, display);
+  }
+  for (UUID id : old) if (!next.contains(id)) {
+   Player viewer = Bukkit.getPlayer(id);
+   if (viewer != null) viewer.hideEntity(plugin, display);
+  }
+  visible.put(display.getUniqueId(), new HashSet<>(next));
+ }
+ private void visibility(ItemDisplay display, Player owner) {
+  visibility(display, eligibleViewers(plugin, display.getLocation(), owner));
+ }
+ /** Explicit show/hide grants belong to a client session, not a persistent UUID. */
+ public void forgetViewer(Player viewer) {
+  UUID id = viewer.getUniqueId();
+  for (var entry : visible.entrySet()) if (entry.getValue().remove(id)) {
+   Entity display = Bukkit.getEntity(entry.getKey());
+   if (display != null) viewer.hideEntity(plugin, display);
+  }
+ }
+ static double angleDistance(float a, float b) {
+  return Math.abs(Math.IEEEremainder((double) a - b, 360.0));
+ }
  public String describe(Player owner) {
   Map<String, ItemDisplay> parts = cosmetics.get(owner.getUniqueId());
   if (parts == null || parts.isEmpty()) return "none";
@@ -46,13 +89,39 @@ public final class ModelDisplays {
    String hair=switch(profile.form){case "super_saiyan","super_saiyan_2"->"golden_hair";case "super_saiyan_3"->"long_hair";case "super_saiyan_4"->"primal_hair";case "super_saiyan_god"->"red_hair";case "super_saiyan_blue"->"blue_hair";case "ultra_instinct"->"silver_hair";default->"";};if(!hair.isEmpty())wanted.add(hair);
    if(plugin.adventures().wearsScouter(p))wanted.add("scouter");if(plugin.fusions().label(p).startsWith("POTARA"))wanted.add("potara_worn");
    if(wanted.isEmpty()){clear(p);continue;}
-   var parts=cosmetics.computeIfAbsent(p.getUniqueId(),k->new HashMap<>());parts.entrySet().removeIf(e->{if(!wanted.contains(e.getKey())||!e.getValue().isValid()||e.getValue().getWorld()!=p.getWorld()){remove(e.getValue());return true;}return false;});
-   Location head=p.getEyeLocation().subtract(0,.12,0); // center of the vanilla head, including sneak pose
-   for(String model:wanted){ItemDisplay d=parts.computeIfAbsent(model,k->create(head,k,.52f));if(d.getLocation().distanceSquared(head)>.0004 || Math.abs(d.getLocation().getYaw()-head.getYaw())>2 || Math.abs(d.getLocation().getPitch()-head.getPitch())>2)d.teleport(head);if(!visible.containsKey(d.getUniqueId())||frame%3==0)visibility(d,p);}
-   if(parts.isEmpty())cosmetics.remove(p.getUniqueId());
+   UUID ownerId = p.getUniqueId();
+   var parts = cosmetics.get(ownerId);
+   boolean scan = frame % 3 == 0;
+   // An owner with no interested viewers does not need any display entities.
+   if (parts == null && !scan) continue;
+   if (parts != null) {
+    parts.entrySet().removeIf(e -> {
+     if (!wanted.contains(e.getKey()) || !e.getValue().isValid() || e.getValue().getWorld() != p.getWorld()) {
+      remove(e.getValue());
+      return true;
+     }
+     return false;
+    });
+    scan |= !parts.keySet().containsAll(wanted);
+   }
+   Location head = p.getEyeLocation().subtract(0, .12, 0);
+   Set<UUID> viewers = scan ? eligibleViewers(plugin, head, p) : null;
+   if (viewers != null && viewers.isEmpty()) {
+    clear(p);
+    continue;
+   }
+   if (parts == null) parts = cosmetics.computeIfAbsent(ownerId, k -> new HashMap<>());
+   for (String model : wanted) {
+    ItemDisplay display = parts.computeIfAbsent(model, k -> create(head, k, .52f));
+    Location current = display.getLocation();
+    if (current.distanceSquared(head) > .0004
+        || angleDistance(current.getYaw(), head.getYaw()) > 2
+        || angleDistance(current.getPitch(), head.getPitch()) > 2) display.teleport(head);
+    if (viewers != null) visibility(display, viewers);
+   }
   }
   for(var it=scenes.iterator();it.hasNext();){Scene s=it.next();int t=++s.age[0];World w=s.origin.getWorld();if(t>50||!w.isChunkLoaded(s.origin.getBlockX()>>4,s.origin.getBlockZ()>>4)){s.parts.forEach(this::remove);it.remove();continue;}
-   for(int i=0;i<s.parts.size();i++){ItemDisplay d=s.parts.get(i);if(!d.isValid())continue;Location a=point(s.origin,t*2,i),b=point(s.origin,t*2,i+1);a.setDirection(a.toVector().subtract(b.toVector()));d.teleport(a);if(!visible.containsKey(d.getUniqueId())||frame%3==0)visibility(d,null);}
+   for(int i=0;i<s.parts.size();i++){ItemDisplay d=s.parts.get(i);if(!d.isValid())continue;Location a=point(s.origin,t*2,i),b=point(s.origin,t*2,i+1);a.setDirection(a.toVector().subtract(b.toVector()));d.teleport(a);if(!visible.containsKey(d.getUniqueId())||frame%3==0)visibility(d,(Player)null);}
    if(t%3==0)w.spawnParticle(Particle.END_ROD,point(s.origin,t*2,0),12,.45,.45,.45,.03);
   }
  }
