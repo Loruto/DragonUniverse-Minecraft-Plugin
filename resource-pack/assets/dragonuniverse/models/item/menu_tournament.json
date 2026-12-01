@@ -1,0 +1,42 @@
+{
+  "gui_light": "front",
+  "ambientocclusion": false,
+  "textures": {
+    "icon": "dragonuniverse:item/menu_atlas",
+    "particle": "dragonuniverse:item/menu_atlas"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        7.99
+      ],
+      "to": [
+        16,
+        16,
+        8.01
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            12,
+            4,
+            16,
+            8
+          ],
+          "texture": "#icon"
+        },
+        "north": {
+          "uv": [
+            16,
+            4,
+            12,
+            8
+          ],
+          "texture": "#icon"
+        }
+      }
+    }
+  ]
+}

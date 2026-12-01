@@ -42,7 +42,7 @@ dragon-event:
 resource-pack:
   url: ''
   manual-installed: false # Enable only if all players have the matching pack manually installed
-  sha1: 'f0b21385643665bcfd4c123688815dc5d462c8e9'
+  sha1: '3ffc02ead724877e8272ea9ecba6ba3eb9a5626a'
 
 combat:
   max-shots: 24
@@ -55,6 +55,7 @@ visual:
   graphical-hud: true
   cosmetics: true
   self-cosmetics: true
+  menu-icons-manual: false # Enable only for clients with the new Beta 13 pack
   energy-models: true
   shenron-model: true
 
