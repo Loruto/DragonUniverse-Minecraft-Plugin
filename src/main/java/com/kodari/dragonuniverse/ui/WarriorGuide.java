@@ -36,7 +36,7 @@ public final class WarriorGuide {
         new Chapter("DRAGON BALLS", "Hostile mobs can drop Dragon Balls. Collect all seven different stars.\n/dragonball checks missing stars.\n/dragonball wish potential, restore or training grants the corresponding wish."),
         new Chapter("FUSION", "Stand close to a partner in base form. Use /du > Fusion to invite them. Both must consent. Dance and Potara share a body; roles are randomized. Potara requires earrings. /fusion leave ends fusion."),
         new Chapter("WORLD & EQUIPMENT", "/planet lists configured destinations. Travel needs level 5 and base form.\n/tournament status checks sparring.\n/equipment lists recipes for useful gear, including Senzu and Dragon Radar."),
-        new Chapter("YOUR ITEMS", "DragonUniverse items stay with you on death and cannot be manually dropped. Normal Minecraft items follow server rules. Consumables still get used normally.\n\nKeep a free slot for new equipment."),
+        new Chapter("YOUR ITEMS", "Ability focuses and this guide cannot be dropped. Gear and consumables can be traded and survive death. Dragon Balls drop on death unless the server keeps inventory. Normal items follow server rules."),
         new Chapter("NEED HELP?", "Use /du for menus and /tutorial to read this guide any time. Install the matching resource pack for models and HUD visuals. Ask staff about planet, arena and training locations. Enjoy the journey!")
     );
 

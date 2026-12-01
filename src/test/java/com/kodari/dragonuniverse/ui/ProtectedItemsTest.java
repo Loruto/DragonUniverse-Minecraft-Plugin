@@ -33,29 +33,50 @@ public class ProtectedItemsTest {
                 .has(new NamespacedKey("dragonuniverse",key),type)).thenReturn(true);
         return stack;
     }
-    @Test public void allSixCustomCategoriesAreProtected() {
+    @Test public void abilityAndGuideCannotBeDroppedAndSurviveDeath() {
         var policy = policy();
-        assertTrue(policy.protectedItem(tagged("warrior_guide",PersistentDataType.BYTE)));
-        assertTrue(policy.protectedItem(tagged("technique_focus",PersistentDataType.STRING)));
-        assertTrue(policy.protectedItem(tagged("rpg_gear",PersistentDataType.STRING)));
-        assertTrue(policy.protectedItem(tagged("scouter",PersistentDataType.BYTE)));
-        assertTrue(policy.protectedItem(tagged("potara",PersistentDataType.BYTE)));
-        assertTrue(policy.protectedItem(tagged("dragon_ball",PersistentDataType.INTEGER)));
-        assertFalse(policy.protectedItem(item()));
-        assertFalse(policy.protectedItem(null));
+        ItemStack guide = tagged("warrior_guide",PersistentDataType.BYTE);
+        ItemStack focus = tagged("technique_focus",PersistentDataType.STRING);
+        for (ItemStack stack : List.of(guide,focus)) {
+            assertTrue(policy.blocksManualDrop(stack));
+            assertTrue(policy.retainsOnDeath(stack));
+        }
     }
-    @Test public void deathMovesExactStacksRatherThanCopying() {
+    @Test public void equipmentAndConsumablesCanBeDroppedButSurviveDeath() {
+        var policy = policy();
+        for (ItemStack stack : List.of(
+                tagged("rpg_gear",PersistentDataType.STRING),
+                tagged("scouter",PersistentDataType.BYTE),
+                tagged("potara",PersistentDataType.BYTE))) {
+            assertFalse(policy.blocksManualDrop(stack));
+            assertTrue(policy.retainsOnDeath(stack));
+        }
+    }
+    @Test public void dragonBallsAndVanillaItemsFollowNormalDropRules() {
+        var policy = policy();
+        for (ItemStack stack : List.of(tagged("dragon_ball",PersistentDataType.INTEGER),item())) {
+            assertFalse(policy.blocksManualDrop(stack));
+            assertFalse(policy.retainsOnDeath(stack));
+        }
+        assertFalse(policy.blocksManualDrop(null));
+        assertFalse(policy.retainsOnDeath(null));
+    }
+    @Test public void deathMovesExactStacksAndLeavesDragonBallsInDrops() {
         var policy = policy();
         ItemStack normal = item();
         ItemStack focus = tagged("technique_focus",PersistentDataType.STRING);
         ItemStack ball = tagged("dragon_ball",PersistentDataType.INTEGER);
-        var drops = new ArrayList<>(List.of(normal,focus,ball));
+        ItemStack gear = tagged("rpg_gear",PersistentDataType.STRING);
+        ItemStack scouter = tagged("scouter",PersistentDataType.BYTE);
+        ItemStack potara = tagged("potara",PersistentDataType.BYTE);
+        ItemStack guide = tagged("warrior_guide",PersistentDataType.BYTE);
+        var drops = new ArrayList<>(List.of(normal,focus,ball,gear,scouter,potara,guide));
         var keep = new ArrayList<ItemStack>();
         policy.retain(drops,keep);
-        assertEquals(List.of(normal),drops);
-        assertEquals(List.of(focus,ball),keep);
+        assertEquals(List.of(normal,ball),drops);
+        assertEquals(List.of(focus,gear,scouter,potara,guide),keep);
         policy.retain(drops,keep);
-        assertEquals(2,keep.size());
+        assertEquals(5,keep.size());
     }
     @Test public void keepInventoryDoesNotDuplicate() {
         var policy = policy();
@@ -73,5 +94,6 @@ public class ProtectedItemsTest {
         }
         assertTrue(WarriorGuide.CHAPTERS.stream().anyMatch(c->c.body().contains("/createcharacter")));
         assertTrue(WarriorGuide.CHAPTERS.stream().anyMatch(c->c.body().contains("/tutorial")));
+        assertTrue(WarriorGuide.CHAPTERS.stream().anyMatch(c->c.body().contains("Dragon Balls drop on death")));
     }
 }

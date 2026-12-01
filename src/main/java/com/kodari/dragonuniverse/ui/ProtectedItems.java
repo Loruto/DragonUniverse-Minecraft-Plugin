@@ -17,7 +17,7 @@ import java.util.Iterator;
 
 /** Retain genuine custom items, not ordinary renamed vanilla items. */
 public final class ProtectedItems implements Listener {
-    private final NamespacedKey guide, focus, gear, scouter, potara, ball;
+    private final NamespacedKey guide, focus, gear, scouter, potara;
     public ProtectedItems(DragonUniversePlugin plugin) {
         String namespace = plugin.getName().toLowerCase(java.util.Locale.ROOT);
         guide = new NamespacedKey(namespace, "warrior_guide");
@@ -25,25 +25,31 @@ public final class ProtectedItems implements Listener {
         gear = new NamespacedKey(namespace, "rpg_gear");
         scouter = new NamespacedKey(namespace, "scouter");
         potara = new NamespacedKey(namespace, "potara");
-        ball = new NamespacedKey(namespace, "dragon_ball");
     }
 
-    boolean protectedItem(ItemStack item) {
+    /** Only the tutorial and ability focus are non-droppable. */
+    boolean blocksManualDrop(ItemStack item) {
         if (item == null || !item.hasItemMeta()) return false;
         PersistentDataContainer data = item.getItemMeta().getPersistentDataContainer();
         return data.has(guide, PersistentDataType.BYTE)
-            || data.has(focus, PersistentDataType.STRING)
-            || data.has(gear, PersistentDataType.STRING)
+            || data.has(focus, PersistentDataType.STRING);
+    }
+
+    /** Equipment and consumables are tradable but survive death. Dragon Balls do not. */
+    boolean retainsOnDeath(ItemStack item) {
+        if (blocksManualDrop(item)) return true;
+        if (item == null || !item.hasItemMeta()) return false;
+        PersistentDataContainer data = item.getItemMeta().getPersistentDataContainer();
+        return data.has(gear, PersistentDataType.STRING)
             || data.has(scouter, PersistentDataType.BYTE)
-            || data.has(potara, PersistentDataType.BYTE)
-            || data.has(ball, PersistentDataType.INTEGER);
+            || data.has(potara, PersistentDataType.BYTE);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void drop(PlayerDropItemEvent event) {
-        if (!protectedItem(event.getItemDrop().getItemStack())) return;
+        if (!blocksManualDrop(event.getItemDrop().getItemStack())) return;
         event.setCancelled(true);
-        event.getPlayer().sendMessage("DragonUniverse items cannot be dropped.");
+        event.getPlayer().sendMessage("Ability focuses and the Warrior's Guide cannot be dropped.");
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -54,9 +60,9 @@ public final class ProtectedItems implements Listener {
             case DROP_ALL_SLOT, DROP_ONE_SLOT -> event.getCurrentItem();
             default -> null;
         };
-        if (protectedItem(item)) {
+        if (blocksManualDrop(item)) {
             event.setCancelled(true);
-            player.sendMessage("DragonUniverse items cannot be dropped.");
+            player.sendMessage("Ability focuses and the Warrior's Guide cannot be dropped.");
         }
     }
 
@@ -64,7 +70,7 @@ public final class ProtectedItems implements Listener {
     void retain(Collection<ItemStack> drops, Collection<ItemStack> keep) {
         for (Iterator<ItemStack> it = drops.iterator(); it.hasNext();) {
             ItemStack item = it.next();
-            if (protectedItem(item)) {
+            if (retainsOnDeath(item)) {
                 it.remove();
                 keep.add(item);
             }
