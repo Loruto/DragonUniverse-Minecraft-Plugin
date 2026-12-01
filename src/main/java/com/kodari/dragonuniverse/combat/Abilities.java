@@ -52,7 +52,7 @@ public final class Abilities {
         return new Spec(id,clamp(c.getDouble("damage"),1,100),clamp(c.getDouble("range"),1,64),(int)clamp(c.getInt("cooldown"),1,300),(int)clamp(c.getInt("charge-ticks",charge),0,100),clamp(c.getDouble("speed",beam?2.5:1.2),.3,4),c.getBoolean("beam",beam),color);
     }
     private static double clamp(double n,double min,double max){return Double.isFinite(n)?Math.max(min,Math.min(max,n)):min;}
-    private double cost(Profile p,Spec s,double factor){return Math.max(5,s.damage*1.5*Stats.kiEfficiency(p))*RacialTraits.kiCost(p)*(1+(factor-1)*.5);}
+    private double cost(Profile p,Spec s,double factor){return Math.max(5,s.damage*1.5*Stats.kiEfficiency(p))*RacialTraits.kiCost(p)*RacialSkills.kiCost(p,System.currentTimeMillis())*(1+(factor-1)*.5);}
     private boolean ready(UUID id,Spec s){return cooldowns.getOrDefault(id,Map.of()).getOrDefault(s.id,0L)<=tick;}
     public boolean charging(UUID id){return charges.containsKey(id);}
     public void cancelCharge(UUID id){charges.remove(id);effects.clearCharge(id);}
@@ -77,7 +77,7 @@ public final class Abilities {
         int cap=Math.max(8,Math.min(128,plugin.getConfig().getInt("combat.max-shots",64)));
         if(!TechniqueProgression.unlocked(p,s.id)||!ready(id,s)||!p.hasKi(cost)||shots.size()>=cap||shots.stream().filter(x->x.owner.equals(id)).count()>=3){player.sendMessage("Cannot release: cooldown, Ki or active-shot limit.");return;}
         p.spendKi(cost);cooldowns.computeIfAbsent(id,k->new HashMap<>()).put(s.id,tick+s.cooldown*20L);
-        double power=s.damage*Stats.energy(p)*Forms.multiplier(p)*(1+p.techniqueMastery.getOrDefault(s.id,0)*.002)*factor;
+        double power=s.damage*Stats.energy(p)*RacialSkills.energy(p,System.currentTimeMillis())*Forms.multiplier(p)*(1+p.techniqueMastery.getOrDefault(s.id,0)*.002)*factor;
         shots.add(new Shot(player,s,power));player.playSound(player.getLocation(),"dragonuniverse:cast",1,1);player.playSound(player.getLocation(),Sound.ENTITY_BLAZE_SHOOT,.35f,1.5f);
     }
     public String chargeText(UUID id){Struggle struggle=struggles.get(id);if(struggle!=null){double own=struggle.a.owner.equals(id)?struggle.a.power:struggle.b.power;return "CLASH "+Math.round(100*own/(struggle.a.power+struggle.b.power))+"% | /clash";}var c=charges.get(id);return c==null?"":"CHARGE "+Math.min(100,(tick-c.start)*100/c.spec.charge)+"%";}

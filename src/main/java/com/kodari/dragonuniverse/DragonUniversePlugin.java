@@ -122,7 +122,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     public void shenron(Location loc){models.shenron(loc);}
     public Fusions fusions(){return fusions;}
     public Adventures adventures(){return adventures;}
-    public void prepareFusion(Player p){stopFlight(p);charging.remove(p.getUniqueId());abilities.clear(p.getUniqueId());}
+    public void prepareFusion(Player p){RacialSkills.cancel(profile(p));stopFlight(p);charging.remove(p.getUniqueId());abilities.clear(p.getUniqueId());}
     public void applyMovement(Player p,Profile source){attributes.movement(p,source);}
     public void applyAttributes(Player p){attributes.apply(p,profile(p));}
     public Profile profile(Player p){return store.get(p.getUniqueId());}
@@ -133,7 +133,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         if (request != null) p.removeResourcePack(request.id());
     }}
     private void stopFlight(Player p){if(flying.remove(p.getUniqueId())&&p.getGameMode()!=GameMode.CREATIVE&&p.getGameMode()!=GameMode.SPECTATOR){p.setFlying(false);p.setAllowFlight(false);}}
-    public void base(Player player){var p=profile(player);p.form="base";p.kaioken=0;skins.restore(player);auras.clear(player.getUniqueId());abilities.cancelCharge(player.getUniqueId());}
+    public void base(Player player){var p=profile(player);RacialSkills.cancel(p);p.form="base";p.kaioken=0;skins.restore(player);auras.clear(player.getUniqueId());abilities.cancelCharge(player.getUniqueId());}
     public void refresh(Player player){var p=profile(player);p.ki=p.infiniteKi()?p.maxKi():Math.min(p.ki,p.maxKi());p.stamina=Math.min(p.stamina,p.maxStamina());attributes.apply(player,p);saveProfile(player);}
     public boolean isCampaignBoss(Entity e){return rpg!=null&&rpg.owner(e)!=null;}
     public Integer ballNumber(org.bukkit.inventory.ItemStack item){return balls.number(item);}
@@ -148,11 +148,11 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         var p=profile(player);if(tier==0){stopKaioken(player);return true;}
         if(p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||Kaioken.tier(tier)==null||!Kaioken.compatible(p.form))return false;
         if(!force&&(!Kaioken.canStart(p,tier)||player.getHealth()<=Math.max(2,player.getMaxHealth()*.15)||p.kaioken==tier))return false;
-        boolean wasOff=p.kaioken==0;p.kaioken=tier;if(!force)p.spendKi(20);else {p.ki=p.maxKi();p.stamina=p.maxStamina();p.strain=0;}
+        RacialSkills.cancel(p);boolean wasOff=p.kaioken==0;p.kaioken=tier;if(!force)p.spendKi(20);else {p.ki=p.maxKi();p.stamina=p.maxStamina();p.strain=0;}
         charging.remove(player.getUniqueId());abilities.cancelCharge(player.getUniqueId());auras.begin(player,"kaioken x"+tier);if(wasOff&&p.form.equals("base"))skins.apply(player,"kaioken");return true;
     }
     private void stopKaioken(Player player){var p=profile(player);if(p.kaioken==0)return;p.kaioken=0;abilities.cancelCharge(player.getUniqueId());if(p.form.equals("base")){skins.restore(player);auras.clear(player.getUniqueId());}player.sendMessage("Kaioken ended. Body strain: "+p.strain+"%");saveProfile(player);}
-    public boolean transform(Player player,String form,boolean force){if(fusions.active(player))return false;var p=profile(player);if(form.equals("kaioken"))return setKaioken(player,1,force);if(form.equals("base")){base(player);saveProfile(player);return true;}if(p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||!Forms.ALL.containsKey(form))return false;if(!force&&(!Forms.unlock(p,form)||!p.hasKi(20)||p.form.equals(form)))return false;if(!Kaioken.compatible(form)&&p.kaioken>0){if(!force){player.sendMessage("Disable Kaioken before entering Ultra Instinct: /kaioken off");return false;}stopKaioken(player);}UUID id=player.getUniqueId();abilities.cancelCharge(id);charging.remove(id);if(!force)p.spendKi(20);else p.ki=p.maxKi();p.form=form;auras.begin(player,form);skins.apply(player,Kaioken.skin(p));return true;}
+    public boolean transform(Player player,String form,boolean force){if(fusions.active(player))return false;var p=profile(player);if(form.equals("kaioken"))return setKaioken(player,1,force);if(form.equals("base")){base(player);saveProfile(player);return true;}if(p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||!Forms.ALL.containsKey(form))return false;if(!force&&(!Forms.unlock(p,form)||!p.hasKi(20)||p.form.equals(form)))return false;if(!Kaioken.compatible(form)&&p.kaioken>0){if(!force){player.sendMessage("Disable Kaioken before entering Ultra Instinct: /kaioken off");return false;}stopKaioken(player);}UUID id=player.getUniqueId();abilities.cancelCharge(id);charging.remove(id);if(!force)p.spendKi(20);else p.ki=p.maxKi();RacialSkills.cancel(p);p.form=form;auras.begin(player,form);skins.apply(player,Kaioken.skin(p));return true;}
     public void spendStat(Player player,Profile.Stat stat,int count){if(fusions.active(player))return;var p=profile(player);if(p.race==null)return;int n=p.spend(stat,count);if(n==0){player.sendMessage("No points or stat capped.");return;}attributes.apply(player,p);saveProfile(player);player.sendMessage("+"+n+" "+stat+" | "+Stats.benefit(p,stat));}
     private void tick(){
         for(Player player:Bukkit.getOnlinePlayers()){
@@ -197,7 +197,9 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         HostedPackRequest request = packRequests.get(event.getPlayer().getUniqueId());
         if (request != null) request.acknowledge(event.getID(), event.getStatus().name());
     }
-    @EventHandler public void worldChange(PlayerChangedWorldEvent e){models.clear(e.getPlayer());models.forgetViewer(e.getPlayer());abilities.clear(e.getPlayer().getUniqueId());auras.clear(e.getPlayer().getUniqueId());}
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void racialTeleport(PlayerTeleportEvent e){RacialSkills.cancel(profile(e.getPlayer()));}
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void racialMode(PlayerGameModeChangeEvent e){RacialSkills.cancel(profile(e.getPlayer()));}
+    @EventHandler public void worldChange(PlayerChangedWorldEvent e){RacialSkills.cancel(profile(e.getPlayer()));models.clear(e.getPlayer());models.forgetViewer(e.getPlayer());abilities.clear(e.getPlayer().getUniqueId());auras.clear(e.getPlayer().getUniqueId());}
     @EventHandler public void quit(PlayerQuitEvent e){var p=e.getPlayer();var id=p.getUniqueId();warriorMenu.clear(p);models.clear(p);models.forgetViewer(p);base(p);skins.forget(id);stopFlight(p);charging.remove(id);dash.remove(id);guardStart.remove(id);vanish.remove(id);lastAttack.remove(id);combo.remove(id);casting.remove(id);abilities.clear(id);auras.clear(id);packRequests.remove(id);trainingHit.remove(id);instinctHit.remove(id);try{store.unload(id);}catch(IOException ex){getLogger().warning(ex.getMessage());}}
     @EventHandler public void death(PlayerDeathEvent e){var p=e.getEntity();models.clear(p);base(p);charging.remove(p.getUniqueId());stopFlight(p);combo.remove(p.getUniqueId());abilities.clear(p.getUniqueId());auras.clear(p.getUniqueId());}
     @EventHandler public void sneak(PlayerToggleSneakEvent e){if(e.isSneaking())guardStart.put(e.getPlayer().getUniqueId(),System.currentTimeMillis());else guardStart.remove(e.getPlayer().getUniqueId());}
@@ -209,11 +211,11 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         if(e.getDamager() instanceof Player attacker && e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK&&!casting.containsKey(attacker.getUniqueId())){
             var p=profile(attacker);UUID id=attacker.getUniqueId();if(p.race!=null){
                 int chain=now-lastAttack.getOrDefault(id,0L)<1800?Math.min(3,combo.getOrDefault(id,0)+1):1;
-                if(p.stamina>=4){p.stamina-=4;combo.put(id,chain);e.setDamage(e.getDamage()*Stats.melee(p)*Forms.multiplier(p)*RacialTraits.melee(p,attacker.getHealth()/attacker.getMaxHealth())*(1+.08*(chain-1)));}else{combo.remove(id);e.setDamage(e.getDamage()*.65);}
+                if(p.stamina>=4){p.stamina-=4;combo.put(id,chain);e.setDamage(e.getDamage()*Stats.melee(p)*Forms.multiplier(p)*RacialTraits.melee(p,attacker.getHealth()/attacker.getMaxHealth())*RacialSkills.melee(p,attacker.getHealth()/attacker.getMaxHealth(),now)*(1+.08*(chain-1)));}else{combo.remove(id);e.setDamage(e.getDamage()*.65);}
                 lastAttack.put(id,now);
             }
         }
-        if(e.getEntity() instanceof Player defender){var p=profile(defender);if(p.race==null)return;UUID id=defender.getUniqueId();lastAttack.put(id,now);e.setDamage(e.getDamage()*RacialTraits.incoming(p)*Stats.incoming(p)*(abilities.barrier(id)?.65:1));
+        if(e.getEntity() instanceof Player defender){var p=profile(defender);if(p.race==null)return;UUID id=defender.getUniqueId();lastAttack.put(id,now);e.setDamage(e.getDamage()*RacialTraits.incoming(p)*Stats.incoming(p)*RacialSkills.incoming(p,now)*(abilities.barrier(id)?.65:1));
             var toward=e.getDamager().getLocation().toVector().subtract(defender.getLocation().toVector());
             boolean facing=toward.lengthSquared()>.01&&defender.getLocation().getDirection().dot(toward.normalize())>.15;
             if(defender.isSneaking()&&facing&&p.stamina>=8){p.stamina-=8;boolean perfect=now-guardStart.getOrDefault(id,0L)<=350;e.setDamage(e.getDamage()*(perfect?.15:.55));if(perfect){guardStart.remove(id);if(p.form.equals("base")&&p.kaioken==0&&defender.getGameMode()==GameMode.SURVIVAL&&e.getDamager() instanceof Monster&&e.getDamage()>0&&now-instinctHit.getOrDefault(id,0L)>=3000){instinctHit.put(id,now);train(defender,"instinct",1);}defender.sendMessage("Perfect guard!");defender.playSound(defender.getLocation(),Sound.ITEM_SHIELD_BLOCK,1,1.3f);}}
@@ -222,13 +224,24 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     private void trainActive(Player player,int amount){var p=profile(player);if((!p.form.equals("base")||p.kaioken==0)&&Forms.pathMatches(p,p.form))train(player,p.form,amount);if(p.kaioken>0)train(player,"kaioken",amount);}
     private void train(Player player,String form,int amount){var p=profile(player);var before=Forms.ALL.keySet().stream().filter(k->Forms.unlock(p,k)).collect(java.util.stream.Collectors.toSet());int oldMastery=p.mastery.getOrDefault(form,0);p.mastery.merge(form,form.equals("instinct")?amount:RacialTraits.mastery(p,amount),(a,b)->Math.min(100,a+b));if(form.equals("super_saiyan_3")&&oldMastery<100&&p.mastery.getOrDefault(form,0)>=100&&p.saiyanPath==Profile.SaiyanPath.NONE)player.sendMessage("Choose your permanent path: /transform choose ssj4 OR /transform choose ssjgod. You cannot unlock both.");if(form.equals("kaioken"))for(int tier:Kaioken.TIERS)if(oldMastery<Kaioken.tier(tier).mastery()&&Kaioken.unlocked(p,tier))player.sendMessage("Kaioken x"+tier+" unlocked: /kaioken "+tier);for(String k:Forms.ALL.keySet())if(!before.contains(k)&&Forms.unlock(p,k))player.sendMessage("Transformation unlocked: /transform "+k);}
     @EventHandler(ignoreCancelled=true,priority=EventPriority.MONITOR) public void hit(EntityDamageByEntityEvent e){if(e.getFinalDamage()<=0||!(e.getDamager() instanceof Player attacker)||!(e.getEntity() instanceof LivingEntity))return;var p=profile(attacker);if(fusions.active(attacker)||p.race==null||attacker.getGameMode()!=GameMode.SURVIVAL||!(e.getEntity() instanceof Monster))return;String technique=casting.get(attacker.getUniqueId());if(technique!=null)p.techniqueMastery.merge(technique,RacialTraits.mastery(p,1),(a,b)->Math.min(100,a+b));long now=System.currentTimeMillis();if(now-trainingHit.getOrDefault(attacker.getUniqueId(),0L)>=3000){trainingHit.put(attacker.getUniqueId(),now);trainActive(attacker,1);}}
+    public void useRacialSkill(Player player){
+        if(player.isDead()||!player.isOnline()||player.getGameMode()!=GameMode.SURVIVAL||fusions.active(player)||adventures.inDuel(player)){
+            player.sendMessage("Racial skills require unfused Survival outside a duel.");return;
+        }
+        var result=RacialSkills.activate(profile(player),player.getHealth(),player.getMaxHealth(),System.currentTimeMillis());
+        player.sendMessage(result.message());
+        if(!result.success())return;
+        if(result.heal()>0)player.setHealth(Math.min(player.getMaxHealth(),player.getHealth()+result.heal()));
+        saveProfile(player);
+        player.getWorld().spawnParticle(Particle.END_ROD,player.getLocation().add(0,1,0),12,.35,.5,.35,.02);
+    }
     public void cast(Player player,String a){if(fusions.legs(player))return;if(!TechniqueMenu.IDS.contains(a)){player.sendMessage("Use /techniques to select a technique.");return;}charging.remove(player.getUniqueId());abilities.activate(player,a);}
     public void energyDamage(Player attacker,LivingEntity target,String technique,double power){
         UUID id=attacker.getUniqueId();casting.put(id,technique);try{target.damage(power,attacker);}finally{casting.remove(id);}
     }
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         if(!(sender instanceof Player player)){sender.sendMessage("Players only.");return true;}UUID id=player.getUniqueId();var p=profile(player);String cmd=command.getName(),a=args.length==0?"":args[0].toLowerCase(Locale.ROOT);
-        if(cmd.equals("racial")){warriorMenu.open(player,"racial");return true;}
+        if(cmd.equals("racial")){if(a.equals("skill"))useRacialSkill(player);else warriorMenu.open(player,"racial");return true;}
         if(cmd.equals("tutorial")){guide.open(player);return true;}
         if(cmd.equals("createcharacter")){warriorMenu.open(player,"character");return true;}
         if(cmd.equals("name")){warriorMenu.name(player,String.join(" ",args));return true;}
