@@ -18,7 +18,7 @@ public final class TerrainGeometry {
     private static final Map<Key,List<Offset>> CACHE=new HashMap<>();
     public static int radius(int base,double power){
         if(!Double.isFinite(power)||power<=0)return 0;
-        return Math.min(MAX_RADIUS,(int)Math.round(Math.max(0,Math.min(MAX_RADIUS,base))*Math.sqrt(power/18.0)));
+        return (int)Math.round(Math.min(MAX_RADIUS,Math.max(0,Math.min(MAX_RADIUS,base))*Math.sqrt(power/18.0)));
     }
     public static int limit(int cap,double power){
         if(!Double.isFinite(power)||power<=0)return 0;
