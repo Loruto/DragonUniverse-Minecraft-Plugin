@@ -1,6 +1,8 @@
 package com.kodari.dragonuniverse.ui;
 import com.kodari.dragonuniverse.DragonUniversePlugin;
 import com.kodari.dragonuniverse.character.Profile;
+import com.kodari.dragonuniverse.character.Stats;
+import com.kodari.dragonuniverse.combat.TechniqueProgression;
 import com.kodari.dragonuniverse.form.*;
 import com.kodari.dragonuniverse.rpg.RpgRules;
 import org.bukkit.*;
@@ -36,11 +38,11 @@ public final class WarriorMenu implements Listener {
 
  public WarriorMenu(DragonUniversePlugin plugin){this.plugin=plugin;}
  private static final class Holder implements InventoryHolder {
-  Inventory inventory; final UUID owner; final boolean admin; final Map<Integer,Consumer<Player>> actions=new HashMap<>();
-  Holder(Player p,boolean admin){owner=p.getUniqueId();this.admin=admin;}public Inventory getInventory(){return inventory;}
+  Inventory inventory; final UUID owner; final boolean admin; final boolean packed; final Map<Integer,Consumer<Player>> actions=new HashMap<>();
+  Holder(Player p,boolean admin,boolean packed){owner=p.getUniqueId();this.admin=admin;this.packed=packed;}public Inventory getInventory(){return inventory;}
  }
  private Holder page(Player p,String title,boolean admin){
-  var h=new Holder(p,admin);h.inventory=Bukkit.createInventory(h,54,Component.text("DU | "+title,NamedTextColor.DARK_GRAY));return h;
+  var h=new Holder(p,admin,plugin.hasPack(p));h.inventory=Bukkit.createInventory(h,54,Component.text("DU | "+title,NamedTextColor.DARK_GRAY));return h;
  }
  private void frame(Holder h){
   for(int slot:new int[]{0,1,2,3,5,6,7,8,9,17,18,26,27,35,36,44,45,46,47,48,50,51,52,53})
@@ -83,10 +85,112 @@ public final class WarriorMenu implements Listener {
   }:null,"No character data is changed until you enter a valid name.");
   go(h,32,Material.RED_DYE,"Choose another race","character");back(h,"character");
  }
- private void button(Holder h,int slot,Material m,String name,Consumer<Player> action,String... lore){var i=new ItemStack(m);var meta=i.getItemMeta();meta.displayName(Component.text(name,NamedTextColor.GOLD));meta.lore(Arrays.stream(lore).map(s->(Component)net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize("§7"+s)).toList());i.setItemMeta(meta);h.inventory.setItem(slot,i);if(action!=null)h.actions.put(slot,action);}
+ private void button(Holder h,int slot,Material m,String name,Consumer<Player> action,String... lore){var i=new ItemStack(m);var meta=i.getItemMeta();meta.displayName(Component.text(name,NamedTextColor.GOLD));meta.lore(Arrays.stream(lore).map(s->(Component)net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize("§7"+s)).toList());i.setItemMeta(meta);h.inventory.setItem(slot,i);if(action!=null)h.actions.put(slot,action);else h.actions.remove(slot);}
  private void go(Holder h,int slot,Material m,String name,String page,String... lore){button(h,slot,m,name,p->open(p,page),lore);}
  private void cmd(Holder h,int slot,Material m,String name,String command,String... lore){button(h,slot,m,name,p->{p.closeInventory();p.performCommand(command);},lore);}
  private void back(Holder h,String page){go(h,49,Material.ARROW,"Back",page);}
+ private void icon(Holder h,int slot,String model){
+  if(!h.packed)return;
+  var item=h.inventory.getItem(slot);
+  if(item==null)return;
+  var meta=item.getItemMeta();
+  meta.setItemModel(new NamespacedKey(plugin,model));item.setItemMeta(meta);h.inventory.setItem(slot,item);
+ }
+ private void mainPage(Holder h,Player p,Profile d){
+  frame(h);
+  button(h,1,Material.EXPERIENCE_BOTTLE,"Level "+d.level(),null,
+   "XP: "+ProgressionView.bar(Stats.xpIntoLevel(d.xp),Stats.xpForNext(d.xp)),
+   "Attribute points: "+d.points);
+  button(h,4,Material.NETHER_STAR,d.characterName,null,
+   "Race: "+CharacterCreation.card(d.race).label(),"Base power: "+(long)d.power(),
+   "Active: "+Kaioken.label(d),"Power release: "+d.release+"%");
+  button(h,7,Material.GLOWSTONE_DUST,"Energy reserves",null,
+   "Ki: "+d.kiLabel(),"Stamina: "+(int)d.stamina+"/"+(int)d.maxStamina(),
+   "Health: "+Math.round(p.getHealth())+"/"+Math.round(p.getMaxHealth()));
+  go(h,10,Material.PLAYER_HEAD,"Character","character","Race, boon and flaw");
+  cmd(h,11,Material.IRON_SWORD,"Attributes","stats",d.points+" points available");
+  go(h,12,Material.BLAZE_POWDER,"Transformations","forms","Racial paths and Kaioken");
+  cmd(h,13,Material.FIRE_CHARGE,"Techniques","techniques",DashboardView.knownTechniques(d)+"/"+TechniqueProgression.ALL.size()+" unlocked");
+  icon(h,13,"kamehameha");
+  go(h,14,Material.ENCHANTED_BOOK,"Mastery","mastery","Forms and technique training");
+  go(h,15,Material.REDSTONE,"Power & combat","power","Flight, Ki and power release");
+  go(h,16,Material.EXPERIENCE_BOTTLE,"Progression","progression","Suggested next steps");
+  go(h,19,Material.BOOK,"Training","training",d.trainingKills+"/5 hostile mobs","Training points: "+d.trainingPoints);icon(h,19,"training_weights");
+  go(h,20,Material.WRITABLE_BOOK,"Story campaign","story",DashboardView.campaignLabel(d));
+  go(h,21,Material.GOLD_NUGGET,"Dragon Balls","wishes","Collected stars: "+collectedStars(p).size()+"/7");icon(h,21,"dragon_ball_4");
+  go(h,22,Material.GOLD_NUGGET,"Fusion","fusion","Dance and Potara");icon(h,22,"potara");
+  go(h,23,Material.COMPASS,"Planets","planets","Visit configured destinations");icon(h,23,"dragon_radar");
+  go(h,24,Material.GOLDEN_SWORD,"Tournaments","tournament","Duel and arena registration");
+  cmd(h,25,Material.CHEST,"Equipment recipes","equipment","Craft useful gear and consumables");icon(h,25,"battle_armor");
+  var objective=DashboardView.next(d);
+  go(h,29,Material.COMPASS,"Next objective","progression",objective.title(),objective.detail());
+  cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","17 tutorial pages; available without the pack");
+  button(h,33,Material.PAPER,"Visual status",null,h.packed?"Resource pack available":"Vanilla icons active","Install the matching pack for models and HUD art.");
+  if(p.hasPermission("dragonuniverse.admin"))go(h,40,Material.COMMAND_BLOCK,"Administration","admin");
+  button(h,49,Material.BARRIER,"Close",Player::closeInventory);
+ }
+ private Set<Integer> collectedStars(Player p){
+  Set<Integer> stars=new TreeSet<>();
+  for(var item:p.getInventory().getStorageContents()){
+   Integer n=plugin.ballNumber(item);if(n!=null&&n>=1&&n<=7)stars.add(n);
+  }
+  return stars;
+ }
+ private void progressionPage(Holder h,Profile d){
+  frame(h);
+  var objective=DashboardView.next(d);
+  button(h,4,Material.NETHER_STAR,"Your next objective",null,objective.title(),objective.detail(),"Level "+d.level(),"XP: "+ProgressionView.bar(Stats.xpIntoLevel(d.xp),Stats.xpForNext(d.xp)));
+  go(h,10,Material.PLAYER_HEAD,"Character","character","Race and identity");
+  cmd(h,11,Material.IRON_SWORD,"Spend attribute points","stats","Available: "+d.points);
+  go(h,12,Material.BLAZE_POWDER,"Transformation tree","forms","Current form: "+ProgressionView.label(d.form));
+  go(h,13,Material.ENCHANTED_BOOK,"Form mastery","mastery","Base: "+ProgressionView.bar(d.mastery.getOrDefault("base",0),100));
+  cmd(h,14,Material.FIRE_CHARGE,"Learn techniques","techniques",DashboardView.knownTechniques(d)+"/"+TechniqueProgression.ALL.size()+" unlocked");icon(h,14,"kiblast");
+  go(h,15,Material.BOOK,"Technique mastery","technique_mastery","Train attacks against hostile mobs");
+  go(h,21,Material.IRON_BLOCK,"Training","training","Combat challenge: "+d.trainingKills+"/5","Training points: "+d.trainingPoints);icon(h,21,"training_weights");
+  go(h,23,Material.WRITABLE_BOOK,"Story campaign","story",DashboardView.campaignLabel(d),"Chapters complete: "+Math.max(0,Math.min(RpgRules.STAGES.size(),d.campaignStage))+"/"+RpgRules.STAGES.size());
+  cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","Learn the rules at your own pace");
+  back(h,"main");
+ }
+ private void storyPage(Holder h,Profile d){
+  frame(h);
+  var current=RpgRules.stage(d);
+  button(h,4,Material.NETHER_STAR,"Story campaign",null,DashboardView.campaignLabel(d),"Chapters: "+Math.max(0,Math.min(RpgRules.STAGES.size(),d.campaignStage))+"/"+RpgRules.STAGES.size());
+  int[] slots={10,12,14,16,28,30,32,34};
+  for(int i=0;i<RpgRules.STAGES.size();i++){
+   var stage=RpgRules.STAGES.get(i);
+   boolean active=i==d.campaignStage,done=i<d.campaignStage;
+   var lore=new ArrayList<String>();lore.add(stage.saga());lore.add(done?"COMPLETED":active?"CURRENT CHAPTER":"LOCKED");
+   lore.add("Requires level "+stage.level()+" and "+stage.kills()+" hostile mobs");
+   if(active){lore.add("Your level: "+d.level()+"/"+stage.level());lore.add("Enemy progress: "+ProgressionView.bar(d.campaignKills,stage.kills()));}
+   lore.add("Reward: "+stage.xp()+" base XP, "+stage.tp()+" training points");
+   button(h,slots[i],done?Material.LIME_DYE:active?Material.ZOMBIE_HEAD:Material.GRAY_DYE,stage.boss(),null,lore.toArray(String[]::new));
+   if(active)icon(h,slots[i],"boss_"+stage.id());
+  }
+  if(current!=null&&RpgRules.ready(d))cmd(h,22,Material.IRON_SWORD,"Fight "+current.boss(),"campaign fight","Start your personal encounter");
+  else button(h,22,Material.GRAY_DYE,current==null?"Campaign complete":"Complete your objectives first",null);
+  cmd(h,40,Material.BARRIER,"Abandon active encounter","campaign abandon","Chapter progress is retained");
+  go(h,46,Material.EXPERIENCE_BOTTLE,"Progression","progression");back(h,"main");
+ }
+ private void wishesPage(Holder h,Player p){
+  frame(h);
+  var stars=collectedStars(p);
+  button(h,4,Material.NETHER_STAR,"Dragon Balls",null,"Collected stars: "+stars.size()+"/7","Collect each unique star before making a wish.","Dragon Balls can be dropped and are not death-protected.");
+  for(int n=1;n<=7;n++){
+   int slot=9+n;
+   button(h,slot,stars.contains(n)?Material.GOLD_NUGGET:Material.GRAY_DYE,n+"-Star Dragon Ball",null,stars.contains(n)?"Collected":"Missing");
+   if(stars.contains(n))icon(h,slot,"dragon_ball_"+n);
+  }
+  for(String wish:List.of("potential","restore","training")){
+   int slot=switch(wish){case "potential"->29;case "restore"->31;default->33;};
+   String title=switch(wish){case "potential"->"Unlock potential";case "restore"->"Restore reserves";default->"Gain experience";};
+   String reward=switch(wish){case "potential"->"+5 attribute points";case "restore"->"Restore health, Ki and stamina";default->"+300 base XP";};
+   Material material=switch(wish){case "potential"->Material.NETHER_STAR;case "restore"->Material.GOLDEN_APPLE;default->Material.EXPERIENCE_BOTTLE;};
+   if(stars.size()==7)cmd(h,slot,material,title,"dragonball wish "+wish,reward,"Consumes all seven stars");
+   else button(h,slot,Material.GRAY_DYE,title,null,reward,"Requires all seven unique stars");
+  }
+  back(h,"main");
+ }
+
  private void formPage(Holder h,Player p,Profile d){
   frame(h);
   button(h,4,Material.NETHER_STAR,"Transformation tree",null,"Active: "+Kaioken.label(d),"Ki: "+d.kiLabel(),"Saiyan path: "+d.saiyanPath,"Green = unlocked | gold = choose | red = excluded");
@@ -152,7 +256,7 @@ public final class WarriorMenu implements Listener {
    button(h,34,Material.SHIELD,"Instinct training",null,ProgressionView.bar(d.mastery.getOrDefault("instinct",0),30),"Perfect guard in unboosted base against hostile mobs.");
    go(h,46,Material.FIRE_CHARGE,"Technique mastery","technique_mastery");
   }
-  back(h,"main");
+  go(h,48,Material.EXPERIENCE_BOTTLE,"Progression","progression");back(h,"main");
  }
  private void kaiokenPage(Holder h,Profile d){
   frame(h);
@@ -177,15 +281,15 @@ public final class WarriorMenu implements Listener {
   try{var race=Profile.Race.valueOf(screen.substring("race_confirm_".length()).toUpperCase(Locale.ROOT));confirmRacePage(h,p,d,race);p.openInventory(h.inventory);}catch(IllegalArgumentException ex){open(p,"character");}return;
  }
  switch(screen){
- case "main" -> {button(h,4,Material.NETHER_STAR,"Warrior profile",null,"Level "+d.level(),"Race: "+d.race,"Power: "+(long)d.power());go(h,10,Material.PLAYER_HEAD,"Character","character");cmd(h,11,Material.IRON_SWORD,"Attributes","stats");go(h,12,Material.BLAZE_POWDER,"Transformations","forms");cmd(h,13,Material.FIRE_CHARGE,"Techniques","techniques");go(h,14,Material.BOOK,"Training","training");go(h,15,Material.WRITABLE_BOOK,"Story campaign","story");go(h,16,Material.GOLD_NUGGET,"Dragon Balls","wishes");go(h,20,Material.ENDER_PEARL,"Fusion","fusion");go(h,21,Material.COMPASS,"Planets","planets");go(h,22,Material.GOLDEN_SWORD,"Tournaments","tournament");go(h,23,Material.REDSTONE,"Power & combat","power");go(h,24,Material.ENCHANTED_BOOK,"Mastery","mastery");cmd(h,31,Material.CHEST,"Equipment recipes","equipment");go(h,30,Material.EXPERIENCE_BOTTLE,"Progression","progression");cmd(h,32,Material.WRITTEN_BOOK,"Warrior guide","tutorial","Learn how to play DragonUniverse");if(p.hasPermission("dragonuniverse.admin"))go(h,40,Material.COMMAND_BLOCK,"Administration","admin");}
+ case "main" -> mainPage(h,p,d);
  case "character" -> characterPage(h,p,d);
- case "progression" -> {button(h,4,Material.EXPERIENCE_BOTTLE,"Level "+d.level(),null,"XP: "+com.kodari.dragonuniverse.character.Stats.xpIntoLevel(d.xp)+" / "+com.kodari.dragonuniverse.character.Stats.xpForNext(d.xp),"Attribute points: "+d.points,"Saiyan path: "+d.saiyanPath);go(h,20,Material.BLAZE_POWDER,"Transformation requirements","forms");go(h,21,Material.BOOK,"Mastery progress","mastery");go(h,33,Material.ENCHANTED_BOOK,"Technique mastery","technique_mastery");cmd(h,22,Material.FIRE_CHARGE,"Technique requirements","techniques");go(h,23,Material.WRITABLE_BOOK,"Campaign progress","story");go(h,24,Material.IRON_BLOCK,"Training progress","training");cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","Tutorial and command reference");back(h,"main");}
+ case "progression" -> progressionPage(h,d);
  case "forms" -> formPage(h,p,d);
  case "confirm_super_saiyan_4","confirm_super_saiyan_god" -> confirmPath(h,d,screen.substring(8));
  case "kaioken" -> kaiokenPage(h,d);
  case "training" -> {int k=10;for(String t:new TreeSet<>(RpgRules.TRAINING.keySet()))cmd(h,k++,Material.BOOK,t,"specialtrain "+t,"Completed: "+d.specialTraining.getOrDefault(t,0)+"/10");cmd(h,20,Material.EXPERIENCE_BOTTLE,"Claim combat training","training claim",d.trainingKills+"/5 kills");cmd(h,21,Material.IRON_BLOCK,"Gravity session","training gravity");cmd(h,22,Material.BARRIER,"Cancel session","specialtrain cancel");back(h,"main");}
- case "story" -> {var stage=RpgRules.stage(d);button(h,13,Material.WRITABLE_BOOK,stage==null?"Campaign complete":stage.saga(),null,stage==null?"All encounters completed":stage.boss()+" | Level "+d.level()+"/"+stage.level()+" | Kills "+d.campaignKills+"/"+stage.kills());cmd(h,21,Material.IRON_SWORD,"Fight boss","campaign fight");cmd(h,23,Material.BARRIER,"Abandon encounter","campaign abandon");back(h,"main");}
- case "wishes" -> {cmd(h,13,Material.COMPASS,"Check collected stars","dragonball");cmd(h,20,Material.NETHER_STAR,"Unlock potential","dragonball wish potential");cmd(h,22,Material.GOLDEN_APPLE,"Restoration","dragonball wish restore");cmd(h,24,Material.EXPERIENCE_BOTTLE,"Experience","dragonball wish training");back(h,"main");}
+ case "story" -> storyPage(h,d);
+ case "wishes" -> wishesPage(h,p);
  case "fusion" -> {go(h,20,Material.FEATHER,"Dance partner","dance");go(h,22,Material.GOLD_NUGGET,"Potara partner","potara");go(h,24,Material.LIME_DYE,"Accept invitation","accept");back(h,"main");}
  case "dance","potara","accept" -> {int k=9;for(Player q:Bukkit.getOnlinePlayers()){if(k>=45)break;if(q==p||q.getWorld()!=p.getWorld()||q.getLocation().distanceSquared(p.getLocation())>9)continue;cmd(h,k++,Material.PLAYER_HEAD,q.getName(),screen.equals("accept")?"fusion accept "+q.getName():"fusion invite "+q.getName()+" "+screen);}back(h,"fusion");}
  case "planets" -> {var section=plugin.getConfig().getConfigurationSection("adventure.planets");int k=9;if(section!=null)for(String id:section.getKeys(false)){if(k>=45)break;cmd(h,k++,Material.ENDER_PEARL,id,"planet "+id);}back(h,"main");}
