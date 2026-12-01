@@ -128,7 +128,7 @@ public final class WarriorMenu implements Listener {
    adminAction(h,13,Material.LIME_DYE,"Allow current world","terrain world "+world+" on",page);
    adminAction(h,14,Material.RED_DYE,"Exclude current world","terrain world "+world+" off",page);
   }
-  int k=19;for(int n:new int[]{0,1,2,3,4,5})adminAction(h,k++,Material.STONE,"Radius "+n,"terrain radius "+n,page);
+  int k=19;for(int n:new int[]{0,1,2,3,4,5,8})adminAction(h,k++,Material.STONE,"Radius "+n,"terrain radius "+n,page);
   k=28;for(int n:new int[]{0,8,16,24,32,64})adminAction(h,k++,Material.COBBLESTONE,"Blocks per impact "+n,"terrain limit "+n,page);
   k=37;for(int n:new int[]{0,8,16,24,32,64})adminAction(h,k++,Material.REDSTONE,"Blocks per tick "+n,"terrain budget "+n,page);
   go(h,46,Material.FIRE_CHARGE,"Per-ability terrain settings","admin_terrain_abilities");back(h,"admin");

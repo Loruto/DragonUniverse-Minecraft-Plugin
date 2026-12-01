@@ -92,6 +92,8 @@ terrain:
   worlds: []
   debris: true
   debris-max: 24
+  debris-per-tick: 8
+  shaped-impacts: true # Beam cross-sections and downward craters
   radius: 2
   max-per-impact: 24
   max-per-tick: 24

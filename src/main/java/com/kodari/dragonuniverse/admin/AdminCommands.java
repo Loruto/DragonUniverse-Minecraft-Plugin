@@ -59,7 +59,7 @@ public final class AdminCommands implements TabExecutor {
    case "status" -> {sender.sendMessage("Terrain: "+c.getBoolean("terrain.enabled")+" | worlds: "+(c.getBoolean("terrain.all-worlds",true)?"all except "+c.getStringList("terrain.excluded-worlds"):c.getStringList("terrain.worlds"))+" | per impact: "+c.getInt("terrain.max-per-impact",8));return;}
    case "global" -> {require(a.length==3,"terrain global <on/off>");c.set("terrain.enabled",toggle(a[2]));}
    case "world" -> {require(a.length==4&&Bukkit.getWorld(a[2])!=null,"terrain world <loaded-world> <on/off>");boolean all=c.getBoolean("terrain.all-worlds",true);String key=all?"terrain.excluded-worlds":"terrain.worlds";var worlds=new ArrayList<>(c.getStringList(key));boolean on=toggle(a[3]);if(on!=all){if(!worlds.contains(a[2]))worlds.add(a[2]);}else worlds.remove(a[2]);c.set(key,worlds);}
-   case "radius","limit","budget" -> {require(a.length==3,"terrain <radius|limit|budget> <number>");String key=switch(op){case "radius"->"radius";case "limit"->"max-per-impact";default->"max-per-tick";};c.set("terrain."+key,number(a[2],0,op.equals("radius")?5:op.equals("limit")?64:64));}
+   case "radius","limit","budget" -> {require(a.length==3,"terrain <radius|limit|budget> <number>");String key=switch(op){case "radius"->"radius";case "limit"->"max-per-impact";default->"max-per-tick";};c.set("terrain."+key,number(a[2],0,op.equals("radius")?8:64));}
    case "ability" -> {require(a.length==4&&TechniqueProgression.ALL.containsKey(lower(a[2])),"terrain ability <id> <on/off>");c.set("terrain.abilities."+lower(a[2]),toggle(a[3]));}
    default -> throw new IllegalArgumentException("Unknown terrain operation");
   }
