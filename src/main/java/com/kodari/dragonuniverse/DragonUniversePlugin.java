@@ -85,6 +85,14 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         getServer().getScheduler().runTaskTimer(this,models::tick,4,4);
         getServer().getScheduler().runTaskTimer(this,this::periodicSave,20,20);
     }
+    private static final String MENU_PACK_SHA1 = "3ffc02ead724877e8272ea9ecba6ba3eb9a5626a";
+    /** Menu artwork requires acknowledgement of the exact newly offered archive. */
+    public boolean hasMenuPack(Player player) {
+        HostedPackRequest request = packRequests.get(player.getUniqueId());
+        return getConfig().getBoolean("visual.menu-icons-manual", false)
+            || (request != null && request.loadedHash(MENU_PACK_SHA1));
+    }
+
     public boolean hasPack(Player player) {
         HostedPackRequest request = packRequests.get(player.getUniqueId());
         return (request != null && request.loaded()) || getConfig().getBoolean("resource-pack.manual-installed", false);
@@ -104,7 +112,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
             getLogger().warning("Resource pack needs an HTTPS URL and 40-character SHA-1.");
             return;
         }
-        HostedPackRequest request = new HostedPackRequest();
+        HostedPackRequest request = new HostedPackRequest(sha);
         packRequests.put(player.getUniqueId(), request);
         player.addResourcePack(request.id(), url, HexFormat.of().parseHex(sha), null, false);
     }

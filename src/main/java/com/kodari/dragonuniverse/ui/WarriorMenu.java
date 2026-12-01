@@ -38,11 +38,11 @@ public final class WarriorMenu implements Listener {
 
  public WarriorMenu(DragonUniversePlugin plugin){this.plugin=plugin;}
  private static final class Holder implements InventoryHolder {
-  Inventory inventory; final UUID owner; final boolean admin; final boolean packed; final Map<Integer,Consumer<Player>> actions=new HashMap<>();
-  Holder(Player p,boolean admin,boolean packed){owner=p.getUniqueId();this.admin=admin;this.packed=packed;}public Inventory getInventory(){return inventory;}
+  Inventory inventory; final UUID owner; final boolean admin; final boolean packed; final boolean menuArt; final Map<Integer,Consumer<Player>> actions=new HashMap<>();
+  Holder(Player p,boolean admin,boolean packed,boolean menuArt){owner=p.getUniqueId();this.admin=admin;this.packed=packed;this.menuArt=menuArt;}public Inventory getInventory(){return inventory;}
  }
  private Holder page(Player p,String title,boolean admin){
-  var h=new Holder(p,admin,plugin.hasPack(p));h.inventory=Bukkit.createInventory(h,54,Component.text("DU | "+title,NamedTextColor.DARK_GRAY));return h;
+  var h=new Holder(p,admin,plugin.hasPack(p),plugin.hasMenuPack(p));h.inventory=Bukkit.createInventory(h,54,Component.text("DU | "+title,NamedTextColor.DARK_GRAY));return h;
  }
  private void frame(Holder h){
   for(int slot:new int[]{0,1,2,3,5,6,7,8,9,17,18,26,27,35,36,44,45,46,47,48,50,51,52,53})
@@ -90,11 +90,72 @@ public final class WarriorMenu implements Listener {
  private void cmd(Holder h,int slot,Material m,String name,String command,String... lore){button(h,slot,m,name,p->{p.closeInventory();p.performCommand(command);},lore);}
  private void back(Holder h,String page){go(h,49,Material.ARROW,"Back",page);}
  private void icon(Holder h,int slot,String model){
-  if(!h.packed)return;
+  if(model.startsWith("menu_")?!h.menuArt:!h.packed)return;
   var item=h.inventory.getItem(slot);
   if(item==null)return;
   var meta=item.getItemMeta();
   meta.setItemModel(new NamespacedKey(plugin,model));item.setItemMeta(meta);h.inventory.setItem(slot,item);
+ }
+ private void adminAction(Holder h,int slot,Material material,String label,String command,String page,String... lore){
+  button(h,slot,material,label,q->{if(!q.hasPermission("dragonuniverse.admin"))return;q.performCommand("duadmin "+command);open(q,page);},lore);
+ }
+ private void adminHome(Holder h,Player p){
+  frame(h);var c=plugin.getConfig();
+  button(h,4,Material.COMMAND_BLOCK,"Administration",null,"Online players: "+Bukkit.getOnlinePlayers().size(),"Permanent terrain changes: "+c.getBoolean("terrain.enabled"));icon(h,4,"menu_admin");
+  go(h,10,Material.TNT,"Terrain control","admin_terrain","Global, world and ability settings");
+  go(h,12,Material.REDSTONE,"Performance","admin_performance","Visual and projectile budgets");icon(h,12,"menu_settings");
+  go(h,14,Material.PLAYER_HEAD,"Manage players","admin_players","Inspect, restore and force forms");
+  go(h,16,Material.FIRE_CHARGE,"Ability terrain settings","admin_terrain_abilities");
+  cmd(h,20,Material.ZOMBIE_HEAD,"Spawn boss","duadmin spawnboss");
+  cmd(h,22,Material.BOOK,"Spawn master","duadmin spawnmaster");
+  cmd(h,24,Material.IRON_BLOCK,"Set gravity room","duadmin setgravity");
+  cmd(h,28,Material.COMPASS,"Set arena A here","duadmin setarena a");
+  cmd(h,30,Material.COMPASS,"Set arena B here","duadmin setarena b");
+  cmd(h,32,Material.BOOK,"All staff commands","duadmin help");
+  button(h,34,Material.PAPER,"Planet locations",null,"/duadmin setplanet <id> at your current position");
+  back(h,"main");
+ }
+ private void adminTerrain(Holder h,Player p){
+  frame(h);var c=plugin.getConfig();String page="admin_terrain";
+  boolean enabled=c.getBoolean("terrain.enabled");
+  button(h,4,Material.TNT,"Permanent terrain destruction",null,"No automatic restoration","Global: "+enabled,"Radius: "+c.getInt("terrain.radius"),"Blocks per impact: "+c.getInt("terrain.max-per-impact"),"Blocks per tick: "+c.getInt("terrain.max-per-tick"));
+  adminAction(h,10,enabled?Material.LIME_DYE:Material.RED_DYE,enabled?"Disable globally":"Enable globally","terrain global "+(enabled?"off":"on"),page);
+  String world=p.getWorld().getName();boolean all=c.getBoolean("terrain.all-worlds",true);
+  boolean worldAllowed=all?!c.getStringList("terrain.excluded-worlds").contains(world):c.getStringList("terrain.worlds").contains(world);
+  button(h,12,Material.GRASS_BLOCK,"Current world: "+world,null,"Terrain allowed: "+worldAllowed);
+  // Commands tokenize on spaces; never pass a world name that could change the argument structure.
+  if(!world.chars().anyMatch(Character::isWhitespace)){
+   adminAction(h,13,Material.LIME_DYE,"Allow current world","terrain world "+world+" on",page);
+   adminAction(h,14,Material.RED_DYE,"Exclude current world","terrain world "+world+" off",page);
+  }
+  int k=19;for(int n:new int[]{0,1,2,3,4,5})adminAction(h,k++,Material.STONE,"Radius "+n,"terrain radius "+n,page);
+  k=28;for(int n:new int[]{0,8,16,24,32,64})adminAction(h,k++,Material.COBBLESTONE,"Blocks per impact "+n,"terrain limit "+n,page);
+  k=37;for(int n:new int[]{0,8,16,24,32,64})adminAction(h,k++,Material.REDSTONE,"Blocks per tick "+n,"terrain budget "+n,page);
+  go(h,46,Material.FIRE_CHARGE,"Per-ability terrain settings","admin_terrain_abilities");back(h,"admin");
+ }
+ private void adminTerrainAbilities(Holder h){
+  frame(h);button(h,4,Material.TNT,"Terrain per technique",null,"Click to toggle the effective per-ability setting.","Global and world controls still apply.");
+  int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29};
+  for(int i=0;i<TechniqueMenu.IDS.size();i++){
+   String id=TechniqueMenu.IDS.get(i);
+   // Use the effective default from the terrain implementation, not a generic enabled assumption.
+   boolean enabled=plugin.getConfig().getBoolean("terrain.abilities."+id,true);
+   adminAction(h,slots[i],enabled?Material.LIME_DYE:Material.RED_DYE,TechniqueMenu.NAMES.get(i)+": "+enabled,"terrain ability "+id+" "+(enabled?"off":"on"),"admin_terrain_abilities");
+  }
+  back(h,"admin_terrain");
+ }
+ private void adminPlayers(Holder h,int requestedPage){
+  frame(h);var players=Bukkit.getOnlinePlayers().stream().sorted(Comparator.comparing(Player::getName,String.CASE_INSENSITIVE_ORDER)).toList();
+  int pages=Math.max(1,(players.size()+27)/28),page=Math.max(0,Math.min(pages-1,requestedPage));
+  button(h,4,Material.PLAYER_HEAD,"Online players",null,"Page "+(page+1)+"/"+pages,"Select a player to manage.");
+  int index=page*28;
+  for(int row=1;row<=4;row++)for(int col=1;col<=7&&index<players.size();col++){
+   Player target=players.get(index++);String name=target.getName();var profile=plugin.profile(target);
+   button(h,row*9+col,Material.PLAYER_HEAD,name,q->open(q,"admin_target_"+name),"Level "+profile.level(),"Race: "+profile.race);
+  }
+  if(page>0)go(h,46,Material.ARROW,"Previous page","admin_players_"+(page-1));
+  if(page+1<pages)go(h,52,Material.ARROW,"Next page","admin_players_"+(page+1));
+  back(h,"admin");
  }
  private void mainPage(Holder h,Player p,Profile d){
   frame(h);
@@ -107,26 +168,26 @@ public final class WarriorMenu implements Listener {
   button(h,7,Material.GLOWSTONE_DUST,"Energy reserves",null,
    "Ki: "+d.kiLabel(),"Stamina: "+(int)d.stamina+"/"+(int)d.maxStamina(),
    "Health: "+Math.round(p.getHealth())+"/"+Math.round(p.getMaxHealth()));
-  go(h,10,Material.PLAYER_HEAD,"Character","character","Race, boon and flaw");
-  cmd(h,11,Material.IRON_SWORD,"Attributes","stats",d.points+" points available");
-  go(h,12,Material.BLAZE_POWDER,"Transformations","forms","Racial paths and Kaioken");
+  go(h,10,Material.PLAYER_HEAD,"Character","character","Race, boon and flaw");icon(h,10,"menu_character");
+  cmd(h,11,Material.IRON_SWORD,"Attributes","stats",d.points+" points available");icon(h,11,"menu_attributes");
+  go(h,12,Material.BLAZE_POWDER,"Transformations","forms","Racial paths and Kaioken");icon(h,12,"menu_forms");
   cmd(h,13,Material.FIRE_CHARGE,"Techniques","techniques",DashboardView.knownTechniques(d)+"/"+TechniqueProgression.ALL.size()+" unlocked");
   icon(h,13,"kamehameha");
-  go(h,14,Material.ENCHANTED_BOOK,"Mastery","mastery","Forms and technique training");
-  go(h,15,Material.REDSTONE,"Power & combat","power","Flight, Ki and power release");
-  go(h,16,Material.EXPERIENCE_BOTTLE,"Progression","progression","Suggested next steps");
+  go(h,14,Material.ENCHANTED_BOOK,"Mastery","mastery","Forms and technique training");icon(h,14,"menu_mastery");
+  go(h,15,Material.REDSTONE,"Power & combat","power","Flight, Ki and power release");icon(h,15,"menu_power");
+  go(h,16,Material.EXPERIENCE_BOTTLE,"Progression","progression","Suggested next steps");icon(h,16,"menu_progression");
   go(h,19,Material.BOOK,"Training","training",d.trainingKills+"/5 hostile mobs","Training points: "+d.trainingPoints);icon(h,19,"training_weights");
-  go(h,20,Material.WRITABLE_BOOK,"Story campaign","story",DashboardView.campaignLabel(d));
+  go(h,20,Material.WRITABLE_BOOK,"Story campaign","story",DashboardView.campaignLabel(d));icon(h,20,"menu_campaign");
   go(h,21,Material.GOLD_NUGGET,"Dragon Balls","wishes","Collected stars: "+collectedStars(p).size()+"/7");icon(h,21,"dragon_ball_4");
   go(h,22,Material.GOLD_NUGGET,"Fusion","fusion","Dance and Potara");icon(h,22,"potara");
-  go(h,23,Material.COMPASS,"Planets","planets","Visit configured destinations");icon(h,23,"dragon_radar");
-  go(h,24,Material.GOLDEN_SWORD,"Tournaments","tournament","Duel and arena registration");
+  go(h,23,Material.COMPASS,"Planets","planets","Visit configured destinations");icon(h,23,"dragon_radar");icon(h,23,"menu_planets");
+  go(h,24,Material.GOLDEN_SWORD,"Tournaments","tournament","Duel and arena registration");icon(h,24,"menu_tournament");
   cmd(h,25,Material.CHEST,"Equipment recipes","equipment","Craft useful gear and consumables");icon(h,25,"battle_armor");
   var objective=DashboardView.next(d);
   go(h,29,Material.COMPASS,"Next objective","progression",objective.title(),objective.detail());
-  cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","17 tutorial pages; available without the pack");
-  button(h,33,Material.PAPER,"Visual status",null,h.packed?"Resource pack available":"Vanilla icons active","Install the matching pack for models and HUD art.");
-  if(p.hasPermission("dragonuniverse.admin"))go(h,40,Material.COMMAND_BLOCK,"Administration","admin");
+  cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","17 tutorial pages; available without the pack");icon(h,31,"menu_guide");
+  button(h,33,Material.PAPER,"Visual status",null,h.menuArt?"Beta 13 menu art available":h.packed?"Existing pack models active":"Vanilla icons active","Install the matching pack for models and HUD art.");
+  if(p.hasPermission("dragonuniverse.admin")){go(h,40,Material.COMMAND_BLOCK,"Administration","admin");icon(h,40,"menu_admin");}
   button(h,49,Material.BARRIER,"Close",Player::closeInventory);
  }
  private Set<Integer> collectedStars(Player p){
@@ -296,11 +357,12 @@ public final class WarriorMenu implements Listener {
  case "tournament" -> {cmd(h,20,Material.GOLDEN_SWORD,"Join tournament","tournament join");cmd(h,22,Material.BOOK,"Status","tournament status");cmd(h,24,Material.BARRIER,"Leave","tournament leave");back(h,"main");}
  case "power" -> {int k=9;for(int n=10;n<=100;n+=10)cmd(h,k++,Material.REDSTONE,"Release "+n+"%","power "+n);cmd(h,23,Material.FEATHER,"Toggle flight","kifly");cmd(h,24,Material.BLAZE_POWDER,d.infiniteKi()?"Infinite Ki":"Charge Ki","ki charge");cmd(h,25,Material.IRON_SWORD,"Aerial launch","aerial launch");back(h,"main");}
  case "mastery","technique_mastery" -> masteryPage(h,d,screen.equals("technique_mastery"));
- case "admin" -> {go(h,10,Material.TNT,"Terrain settings","admin_terrain");go(h,12,Material.REDSTONE,"Performance","admin_performance");go(h,14,Material.PLAYER_HEAD,"Manage players","admin_players");cmd(h,20,Material.ZOMBIE_HEAD,"Spawn boss","duadmin spawnboss");cmd(h,22,Material.BOOK,"Spawn master","duadmin spawnmaster");cmd(h,24,Material.IRON_BLOCK,"Set gravity room","duadmin setgravity");back(h,"main");}
- case "admin_terrain" -> {var c=plugin.getConfig();cmd(h,13,Material.TNT,"Terrain: "+c.getBoolean("terrain.enabled"),"duadmin terrain global "+(c.getBoolean("terrain.enabled")?"off":"on"));int k=19;for(int radius=1;radius<=5;radius++)cmd(h,k++,Material.STONE,"Radius "+radius,"duadmin terrain radius "+radius);cmd(h,30,Material.GRASS_BLOCK,"Enable current world","duadmin terrain world "+p.getWorld().getName()+" on");cmd(h,32,Material.BARRIER,"Exclude current world","duadmin terrain world "+p.getWorld().getName()+" off");back(h,"admin");}
- case "admin_performance" -> {int k=20;for(String quality:List.of("low","balanced","high"))button(h,k++,Material.REDSTONE,quality,q->{var c=plugin.getConfig();int interval=quality.equals("low")?20:quality.equals("high")?4:8;c.set("visual.aura-interval",interval);c.set("visual.aura-particles",quality.equals("low")?2:quality.equals("high")?6:4);c.set("combat.trail-interval",quality.equals("low")?3:quality.equals("high")?1:2);c.set("combat.max-shots",quality.equals("low")?16:quality.equals("high")?48:24);plugin.saveConfig();open(q,"admin_performance");});back(h,"admin");}
- case "admin_players" -> {int k=9;for(Player q:Bukkit.getOnlinePlayers()){if(k>=45)break;String name=q.getName();button(h,k++,Material.PLAYER_HEAD,name,x->open(x,"admin_target_"+name));}back(h,"admin");}
- default -> {if(screen.startsWith("admin_target_")){String name=screen.substring("admin_target_".length());if(Bukkit.getPlayerExact(name)==null)return;cmd(h,10,Material.BOOK,"Inspect","duadmin inspect "+name);cmd(h,11,Material.GOLDEN_APPLE,"Restore","duadmin restore "+name);cmd(h,12,Material.EXPERIENCE_BOTTLE,"Give 100 XP","duadmin xp "+name+" 100");cmd(h,13,Material.NETHER_STAR,"Give 10 points","duadmin points "+name+" 10");int k=19;for(String f:new TreeSet<>(Forms.ALL.keySet()))cmd(h,k++,Material.BLAZE_POWDER,"Force "+f,"duadmin transform "+name+" "+f);cmd(h,40,Material.MILK_BUCKET,"Force base","duadmin transform "+name+" base");back(h,"admin_players");}else return;}
+ case "admin" -> adminHome(h,p);
+ case "admin_terrain" -> adminTerrain(h,p);
+ case "admin_terrain_abilities" -> adminTerrainAbilities(h);
+ case "admin_performance" -> {int k=20;for(String quality:List.of("low","balanced","high"))button(h,k++,Material.REDSTONE,quality,q->{var c=plugin.getConfig();int interval=quality.equals("low")?20:quality.equals("high")?4:8;c.set("visual.aura-interval",interval);c.set("visual.aura-particles",quality.equals("low")?2:quality.equals("high")?6:4);c.set("combat.trail-interval",quality.equals("low")?3:quality.equals("high")?1:2);c.set("combat.max-shots",quality.equals("low")?16:quality.equals("high")?48:24);plugin.saveConfig();plugin.getLogger().info("Admin "+q.getName()+": performance preset "+quality);open(q,"admin_performance");});back(h,"admin");}
+ case "admin_players" -> adminPlayers(h,0);
+ default -> {if(screen.startsWith("admin_players_")){try{adminPlayers(h,Integer.parseInt(screen.substring("admin_players_".length())));}catch(NumberFormatException ex){return;}}else if(screen.startsWith("admin_target_")){String name=screen.substring("admin_target_".length());if(Bukkit.getPlayerExact(name)==null)return;cmd(h,10,Material.BOOK,"Inspect","duadmin inspect "+name);cmd(h,11,Material.GOLDEN_APPLE,"Restore","duadmin restore "+name);cmd(h,12,Material.EXPERIENCE_BOTTLE,"Give 100 XP","duadmin xp "+name+" 100");cmd(h,13,Material.NETHER_STAR,"Give 10 points","duadmin points "+name+" 10");int k=19;for(String f:new TreeSet<>(Forms.ALL.keySet()))cmd(h,k++,Material.BLAZE_POWDER,"Force "+f,"duadmin transform "+name+" "+f);cmd(h,40,Material.MILK_BUCKET,"Force base","duadmin transform "+name+" base");back(h,"admin_players");}else return;}
  }
  p.openInventory(h.inventory);
  }
