@@ -134,12 +134,12 @@ public final class WarriorMenu implements Listener {
   go(h,46,Material.FIRE_CHARGE,"Per-ability terrain settings","admin_terrain_abilities");back(h,"admin");
  }
  private void adminTerrainAbilities(Holder h){
-  frame(h);button(h,4,Material.TNT,"Terrain per technique",null,"Click to toggle the explicit per-ability setting.","Global and world controls still apply.");
+  frame(h);button(h,4,Material.TNT,"Terrain per technique",null,"Click to toggle the effective per-ability setting.","Global and world controls still apply.");
   int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29};
   for(int i=0;i<TechniqueMenu.IDS.size();i++){
    String id=TechniqueMenu.IDS.get(i);
    // Use the effective default from the terrain implementation, not a generic enabled assumption.
-   boolean enabled=plugin.getConfig().getBoolean("terrain.abilities."+id,false);
+   boolean enabled=plugin.getConfig().getBoolean("terrain.abilities."+id,true);
    adminAction(h,slots[i],enabled?Material.LIME_DYE:Material.RED_DYE,TechniqueMenu.NAMES.get(i)+": "+enabled,"terrain ability "+id+" "+(enabled?"off":"on"),"admin_terrain_abilities");
   }
   back(h,"admin_terrain");
