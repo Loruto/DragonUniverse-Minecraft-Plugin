@@ -47,12 +47,21 @@ public final class TransformationSkins {
             return;
         }
 
-        Request request = new Request(form, account);
-        requests.put(id, request);
-        status.put(id, "LOOKING_UP " + account);
         String key = account.toLowerCase(Locale.ROOT);
         Result cached = cache.get(key);
-        if (cached != null && cached.expires() > System.currentTimeMillis()) {
+        boolean fresh = cached != null && cached.expires() > System.currentTimeMillis();
+        // An uncached lookup must not leave the previous form's skin visible.
+        // Cached transitions can replace the texture directly, without a base-skin flash.
+        boolean fallbackFailed = false;
+        if (!fresh && originals.containsKey(id)) {
+            restore(player);
+            fallbackFailed = originals.containsKey(id);
+        }
+
+        Request request = new Request(form, account);
+        requests.put(id, request);
+        status.put(id, "LOOKING_UP " + account + (fallbackFailed ? ", RESTORE_FAILED" : ""));
+        if (fresh) {
             finish(player, request, cached);
         } else if (pending.add(key)) {
             PlayerProfile lookup = Bukkit.getOnlineMode() ? Bukkit.createProfile(account) : null;
