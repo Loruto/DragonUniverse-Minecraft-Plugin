@@ -23,31 +23,46 @@ public final class TechniqueMenu implements Listener {
     public TechniqueMenu(DragonUniversePlugin plugin) { this.plugin=plugin; focusKey=new NamespacedKey(plugin,"technique_focus"); }
     private static final class Holder implements InventoryHolder {
         private Inventory inventory;
+        private final UUID owner;
+        Holder(UUID owner){this.owner=owner;}
         @Override public Inventory getInventory(){return inventory;}
     }
     public void open(Player player, Profile p) {
-        var holder=new Holder(); holder.inventory=Bukkit.createInventory(holder,36,Component.text("DragonUniverse • Techniques"));
+        var holder=new Holder(player.getUniqueId()); holder.inventory=Bukkit.createInventory(holder,36,Component.text("DragonUniverse • Techniques"));
         for(int i=0;i<IDS.size();i++) {
-            String id=IDS.get(i); var item=icon(id); var meta=item.getItemMeta();
-            meta.lore(List.of(Component.text("Mastery: "+p.techniqueMastery.getOrDefault(id,0)+"%"),Component.text(TechniqueProgression.unlocked(p,id)?"Click to equip":TechniqueProgression.requirements(p,id)))); item.setItemMeta(meta);
+            String id=IDS.get(i); boolean known=TechniqueProgression.unlocked(p,id);
+            var item=playerHasModel(player,known)?icon(id):new ItemStack(known?Material.FIRE_CHARGE:Material.GRAY_DYE);
+            var meta=item.getItemMeta();
+            meta.displayName(Component.text(NAMES.get(i),known?net.kyori.adventure.text.format.NamedTextColor.GOLD:net.kyori.adventure.text.format.NamedTextColor.GRAY));
+            meta.lore(List.of(Component.text(id.equals(p.selectedTechnique)&&known?"Selected":known?"Unlocked":"Locked"),
+                net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize("Mastery: "+ProgressionView.bar(p.techniqueMastery.getOrDefault(id,0),100)),
+                Component.text(known?"Click to equip":TechniqueProgression.requirements(p,id)))); item.setItemMeta(meta);
             holder.inventory.setItem(9+i,item);
         }
         var back=new ItemStack(Material.ARROW);var bm=back.getItemMeta();bm.displayName(Component.text("Back to warrior menu"));back.setItemMeta(bm);holder.inventory.setItem(31,back);player.openInventory(holder.inventory);
     }
+    private boolean playerHasModel(Player player,boolean known){return known&&plugin.hasPack(player);}
     private ItemStack icon(String id) {
         int i=IDS.indexOf(id); if(i<0) throw new IllegalArgumentException("Unknown technique");
         var item=new ItemStack(Material.PAPER); var meta=item.getItemMeta(); meta.displayName(Component.text(NAMES.get(i))); meta.setItemModel(new NamespacedKey(plugin,id)); item.setItemMeta(meta); return item;
     }
     private ItemStack focus(String id){var item=icon(id);var meta=item.getItemMeta();meta.getPersistentDataContainer().set(focusKey,PersistentDataType.STRING,id);meta.lore(List.of(Component.text("Right-click to charge / release (instant for quick attacks)")));item.setItemMeta(meta);return item;}
     @EventHandler public void click(InventoryClickEvent e){
-        if(!(e.getView().getTopInventory().getHolder() instanceof Holder))return; e.setCancelled(true);
-        if(!(e.getWhoClicked() instanceof Player p))return;if(e.getRawSlot()==31){Bukkit.getScheduler().runTask(plugin,()->{if(p.isOnline()&&p.getOpenInventory().getTopInventory().getHolder() instanceof Holder)plugin.openMenu(p,false);});return;}int i=e.getRawSlot()-9;if(i<0||i>=IDS.size())return;
-        if(plugin.fusions().legs(p)||plugin.profile(p).race==null)return; String id=IDS.get(i);
-        if(!TechniqueProgression.unlocked(plugin.profile(p),id)){p.sendMessage(TechniqueProgression.requirements(plugin.profile(p),id));return;}
-        var inv=p.getInventory(); int existing=-1;
-        for(int slot=0;slot<36;slot++){var item=inv.getItem(slot);if(item!=null&&item.hasItemMeta()&&item.getItemMeta().getPersistentDataContainer().has(focusKey,PersistentDataType.STRING)){existing=slot;break;}}
-        if(existing>=0)inv.setItem(existing,focus(id));else if(!inv.addItem(focus(id)).isEmpty()){p.sendMessage("Free an inventory slot first.");return;}
-        plugin.profile(p).selectedTechnique=id;p.closeInventory();p.sendMessage("Equipped "+NAMES.get(i));
+        if(!(e.getView().getTopInventory().getHolder() instanceof Holder h))return;
+        e.setCancelled(true);
+        if(!(e.getWhoClicked() instanceof Player p)||!h.owner.equals(p.getUniqueId())||!e.isLeftClick()||e.isShiftClick()||p.isDead())return;
+        int raw=e.getRawSlot();
+        if(raw!=31&&(raw<9||raw>=9+IDS.size()))return;
+        Bukkit.getScheduler().runTask(plugin,()->{
+            if(!p.isOnline()||p.isDead()||p.getOpenInventory().getTopInventory().getHolder()!=h||plugin.fusions().legs(p))return;
+            if(raw==31){if(plugin.fusions().active(p))p.closeInventory();else plugin.openMenu(p,false);return;}
+            int i=raw-9;String id=IDS.get(i);var profile=plugin.profile(p);
+            if(!TechniqueProgression.unlocked(profile,id)){p.sendMessage(TechniqueProgression.requirements(profile,id));return;}
+            var inv=p.getInventory(); int existing=-1;
+            for(int slot=0;slot<36;slot++){var item=inv.getItem(slot);if(item!=null&&item.hasItemMeta()&&item.getItemMeta().getPersistentDataContainer().has(focusKey,PersistentDataType.STRING)){existing=slot;break;}}
+            if(existing>=0)inv.setItem(existing,focus(id));else if(!inv.addItem(focus(id)).isEmpty()){p.sendMessage("Free an inventory slot first.");return;}
+            profile.selectedTechnique=id;plugin.saveProfile(p);p.closeInventory();p.sendMessage("Equipped "+NAMES.get(i));
+        });
     }
     @EventHandler public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Holder)e.setCancelled(true);}
     @EventHandler public void use(PlayerInteractEvent e){
