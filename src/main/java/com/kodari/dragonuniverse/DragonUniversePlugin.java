@@ -159,10 +159,10 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
             if(player.isDead()||fusions.legs(player))continue;var p=profile(player);if(p.race==null)continue;UUID id=player.getUniqueId();if(p.infiniteKi())charging.remove(id);
             var f=Forms.ALL.get(p.form);double drain=(f==null?0:f.drain()*(1-.35*p.mastery.getOrDefault(p.form,0)/100.0)*Stats.kiEfficiency(p))+(flying.contains(id)?3:0)+Kaioken.kiDrain(p);
             double regen=abilities.charging(id)?0:charging.contains(id)?5*Stats.kiRegen(p):Stats.kiRegen(p)*RacialTraits.passiveKi(p);
-            p.tickKi(drain,regen);if(p.kaioken==0){p.stamina=Math.min(p.maxStamina(),p.stamina+(player.isSneaking()?.4:1)*Stats.staminaRegen(p)*(p.strain>=30?.5:1));p.strain=Math.max(0,p.strain-2);}
+            p.tickKi(drain,regen);if(p.kaioken==0){p.stamina=Math.min(p.maxStamina(),p.stamina+(player.isSneaking()?.4:1)*Stats.staminaRegen(p)*RacialTraits.staminaRecovery(p)*(p.strain>=30?.5:1));p.strain=Math.max(0,p.strain-2);}
             if(!p.infiniteKi()&&p.ki<=0){if(!p.form.equals("base")||p.kaioken>0)base(player);stopFlight(player);}
             if(p.kaioken>0){double health=Kaioken.healthDrain(p),stamina=Kaioken.staminaDrain(p);p.strain=Math.min(100,p.strain+Kaioken.strainGain(p));p.stamina=Math.max(0,p.stamina-stamina);double floor=Math.max(2,player.getMaxHealth()*.15);if(player.getHealth()>floor)player.setHealth(Math.max(floor,player.getHealth()-health));if(p.strain>=100||p.stamina<=0||player.getHealth()<=floor)stopKaioken(player);}
-            if(p.kaioken==0&&p.strain<30&&RacialTraits.regenerates(p)&&p.hasKi(20)&&player.getHealth()<player.getMaxHealth()&&System.currentTimeMillis()-lastAttack.getOrDefault(id,0L)>5000){player.setHealth(Math.min(player.getMaxHealth(),player.getHealth()+.25));p.spendKi(.5);}
+            if(p.kaioken==0&&p.strain<30&&RacialTraits.regenerates(p)&&p.hasKi(20)&&player.getHealth()<player.getMaxHealth()&&System.currentTimeMillis()-lastAttack.getOrDefault(id,0L)>5000){player.setHealth(Math.min(player.getMaxHealth(),player.getHealth()+RacialTraits.regeneration(p)));p.spendKi(.5);}
 
         }
     }
@@ -228,6 +228,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     }
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         if(!(sender instanceof Player player)){sender.sendMessage("Players only.");return true;}UUID id=player.getUniqueId();var p=profile(player);String cmd=command.getName(),a=args.length==0?"":args[0].toLowerCase(Locale.ROOT);
+        if(cmd.equals("racial")){warriorMenu.open(player,"racial");return true;}
         if(cmd.equals("tutorial")){guide.open(player);return true;}
         if(cmd.equals("createcharacter")){warriorMenu.open(player,"character");return true;}
         if(cmd.equals("name")){warriorMenu.name(player,String.join(" ",args));return true;}
