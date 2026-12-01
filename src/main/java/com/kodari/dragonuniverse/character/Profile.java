@@ -6,6 +6,7 @@ public final class Profile {
  public enum SaiyanPath { NONE, PRIMAL, DIVINE }
  public SaiyanPath saiyanPath=SaiyanPath.NONE;
  public Race race;
+ public final EnumMap<Race,Integer> racialRanks=new EnumMap<>(Race.class);
  public String characterName="", trait="", flaw="";
  public int campaignStage, campaignKills, release=100;
  public long lastSenzu, lastTraining;
