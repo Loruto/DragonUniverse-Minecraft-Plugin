@@ -137,6 +137,10 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     public void refresh(Player player){var p=profile(player);p.ki=p.infiniteKi()?p.maxKi():Math.min(p.ki,p.maxKi());p.stamina=Math.min(p.stamina,p.maxStamina());attributes.apply(player,p);saveProfile(player);}
     public boolean isCampaignBoss(Entity e){return rpg!=null&&rpg.owner(e)!=null;}
     public Integer ballNumber(org.bukkit.inventory.ItemStack item){return balls.number(item);}
+    public boolean armGroundSlam(Player p){return abilities.armSlam(p);}
+    public void cancelGroundSlamArm(UUID id){abilities.cancelSlamArm(id);}
+    public boolean groundSlamHit(Player p,LivingEntity target){return abilities.slamHit(p,target);}
+    public void clearGroundSlams(UUID id){abilities.clearSlams(id);}
     public boolean isKiFlying(Player p){return flying.contains(p.getUniqueId())&&p.isFlying();}
     public boolean isEnergyDamage(Player p){return casting.containsKey(p.getUniqueId());}
     public org.bukkit.inventory.ItemStack dragonBall(int star){return balls.ball(star);}
