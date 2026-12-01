@@ -1,0 +1,58 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "dragonuniverse:font/hud.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue100\ue101\ue102\ue103"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "dragonuniverse:font/health_bar.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue120\ue121\ue122\ue123\ue124\ue125\ue126\ue127\ue128\ue129\ue12a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "dragonuniverse:font/ki_bar.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue130\ue131\ue132\ue133\ue134\ue135\ue136\ue137\ue138\ue139\ue13a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "dragonuniverse:font/stamina_bar.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue140\ue141\ue142\ue143\ue144\ue145\ue146\ue147\ue148\ue149\ue14a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "dragonuniverse:font/mastery_bar.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue150\ue151\ue152\ue153\ue154\ue155\ue156\ue157\ue158\ue159\ue15a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "dragonuniverse:font/strain_bar.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue160\ue161\ue162\ue163\ue164\ue165\ue166\ue167\ue168\ue169\ue16a"
+      ]
+    }
+  ]
+}
