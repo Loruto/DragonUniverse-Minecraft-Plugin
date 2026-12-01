@@ -3,6 +3,9 @@ version: '2.0.0-beta.12-26.3'
 main: com.kodari.dragonuniverse.DragonUniversePlugin
 api-version: '26.3'
 commands:
+  tutorial:
+    description: Open the DragonUniverse warrior guide
+    aliases: [duguide]
   createcharacter:
     description: Create your character using a race menu
   name:
