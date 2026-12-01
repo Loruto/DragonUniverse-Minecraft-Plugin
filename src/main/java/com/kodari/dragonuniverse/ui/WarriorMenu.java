@@ -18,22 +18,83 @@ public final class WarriorMenu implements Listener {
  private final DragonUniversePlugin plugin;
  private final Map<UUID,Profile.Race> pendingRace=new HashMap<>();
  public void clear(Player p){pendingRace.remove(p.getUniqueId());}
- public void name(Player p,String name){var d=plugin.profile(p);if(!d.trait.isEmpty()){p.sendMessage("Your character already exists.");return;}var race=pendingRace.get(p.getUniqueId());if(race==null){p.sendMessage("Choose your race first using /createcharacter.");return;}if(!RpgRules.validName(name)){p.sendMessage("Use /name <3-20 character name> (letters, numbers, spaces, _ or -).");return;}if(p.getGameMode()!=GameMode.SURVIVAL||p.isDead()||plugin.fusions().active(p)||plugin.adventures().inDuel(p)||d.race!=null&&d.race!=race){p.sendMessage("Character creation requires Survival and no active combat session.");return;}d.race=race;if(RpgRules.create(d,name,java.util.concurrent.ThreadLocalRandom.current())){clear(p);plugin.refresh(p);p.sendMessage("§aCharacter created: "+d.characterName+" | "+d.race+" | Boon: "+d.trait+" | Flaw: "+d.flaw);open(p,"main");}}
+ public void name(Player p,String name) {
+  var d=plugin.profile(p);
+  if(CharacterCreation.complete(d)){clear(p);p.sendMessage("Your character already exists.");return;}
+  var race=pendingRace.get(p.getUniqueId());
+  if(race==null){p.sendMessage("Choose and confirm your race first using /createcharacter.");return;}
+  if(!RpgRules.validName(name)){p.sendMessage("Use /name <3-20 character name> (starts with a letter; letters, numbers, spaces, _ or -).");return;}
+  if(!canCreate(p,d,race)){p.sendMessage("Character creation requires Survival, your existing race if selected, and no active combat session.");return;}
+  if(CharacterCreation.finish(d,race,name,java.util.concurrent.ThreadLocalRandom.current())){
+   clear(p);plugin.refresh(p);p.sendMessage("§aCharacter created: "+d.characterName+" | "+d.race+" | Boon: "+d.trait+" | Flaw: "+d.flaw);open(p,"main");
+  }
+ }
+ private boolean canCreate(Player p,Profile d,Profile.Race race){
+  return p.getGameMode()==GameMode.SURVIVAL&&!p.isDead()&&!plugin.fusions().active(p)
+   &&!plugin.adventures().inDuel(p)&&CharacterCreation.canSelect(d,race);
+ }
 
  public WarriorMenu(DragonUniversePlugin plugin){this.plugin=plugin;}
  private static final class Holder implements InventoryHolder {
   Inventory inventory; final UUID owner; final boolean admin; final Map<Integer,Consumer<Player>> actions=new HashMap<>();
   Holder(Player p,boolean admin){owner=p.getUniqueId();this.admin=admin;}public Inventory getInventory(){return inventory;}
  }
- private Holder page(Player p,String title,boolean admin){var h=new Holder(p,admin);h.inventory=Bukkit.createInventory(h,54,Component.text("DU | "+title));return h;}
+ private Holder page(Player p,String title,boolean admin){
+  var h=new Holder(p,admin);h.inventory=Bukkit.createInventory(h,54,Component.text("DU | "+title,NamedTextColor.DARK_GRAY));return h;
+ }
+ private void frame(Holder h){
+  for(int slot:new int[]{0,1,2,3,5,6,7,8,9,17,18,26,27,35,36,44,45,46,47,48,50,51,52,53})
+   button(h,slot,Material.GRAY_STAINED_GLASS_PANE," ",null);
+ }
+ private static Material raceIcon(Profile.Race race){
+  return switch(race){case SAIYAN->Material.BLAZE_POWDER;case HUMAN->Material.IRON_SWORD;case NAMEKIAN->Material.EMERALD;case MAJIN->Material.PINK_DYE;case ANDROID->Material.REDSTONE;case FRIEZA->Material.AMETHYST_SHARD;};
+ }
+ private void raceCard(Holder h,Player p,Profile d,CharacterCreation.RaceCard card){
+  boolean allowed=CharacterCreation.canSelect(d,card.race());
+  button(h,card.slot(),allowed?raceIcon(card.race()):Material.GRAY_DYE,card.label(),
+   allowed?q->open(q,"race_confirm_"+card.race().name().toLowerCase(Locale.ROOT)):null,
+   card.passive(),card.forms(),allowed?"Click to review this race":"Locked to your existing race");
+ }
+ private void characterPage(Holder h,Player p,Profile d){
+  frame(h);
+  if(CharacterCreation.complete(d)){
+   button(h,4,Material.PLAYER_HEAD,d.characterName.isBlank()? "Existing warrior":d.characterName,null,"Your persistent character");
+   button(h,20,d.race==null?Material.PLAYER_HEAD:raceIcon(d.race),"Race: "+(d.race==null?"Unassigned":CharacterCreation.card(d.race).label()),null,d.race==null?"Contact an administrator":CharacterCreation.card(d.race).passive());
+   button(h,22,Material.LIME_DYE,"Boon: "+d.trait.replace('_',' '),null,"Assigned at character creation");
+   button(h,24,Material.RED_DYE,"Flaw: "+d.flaw.replace('_',' '),null,"Assigned at character creation");
+   button(h,31,Material.EXPERIENCE_BOTTLE,"Level "+d.level(),null,"Attribute points: "+d.points);
+   back(h,"main");return;
+  }
+  button(h,4,Material.NETHER_STAR,"Choose your origin",null,"Step 1 of 2 — select a race","Then confirm and enter /name <name>","One random boon and flaw; no rerolls.");
+  for(var card:CharacterCreation.CARDS)raceCard(h,p,d,card);
+  var pending=pendingRace.get(p.getUniqueId());
+  if(pending!=null)button(h,40,Material.WRITABLE_BOOK,"Confirmed: "+CharacterCreation.card(pending).label(),q->{q.closeInventory();q.sendMessage("§6Type /name <your character name> to finish creation.");},"Step 2 of 2 — choose your name");
+  button(h,49,Material.BARRIER,"Close",Player::closeInventory,"Return with /createcharacter");
+ }
+ private void confirmRacePage(Holder h,Player p,Profile d,Profile.Race race){
+  frame(h);
+  var card=CharacterCreation.card(race);
+  button(h,4,Material.NETHER_STAR,"Confirm your origin",null,"Race is permanent after naming");
+  button(h,22,raceIcon(race),card.label(),null,card.passive(),card.forms(),"One random boon and flaw at creation.");
+  boolean allowed=canCreate(p,d,race);
+  button(h,30,allowed?Material.LIME_DYE:Material.GRAY_DYE,allowed?"Confirm "+card.label():"Cannot select this race",allowed?q->{
+   if(!canCreate(q,plugin.profile(q),race)){q.sendMessage("Character creation is no longer available.");open(q,"character");return;}
+   pendingRace.put(q.getUniqueId(),race);q.closeInventory();q.sendMessage("§6Race confirmed: "+card.label()+". §fType /name <your character name> in chat to finish creation.");
+  }:null,"No character data is changed until you enter a valid name.");
+  go(h,32,Material.RED_DYE,"Choose another race","character");back(h,"character");
+ }
  private void button(Holder h,int slot,Material m,String name,Consumer<Player> action,String... lore){var i=new ItemStack(m);var meta=i.getItemMeta();meta.displayName(Component.text(name,NamedTextColor.GOLD));meta.lore(Arrays.stream(lore).map(s->(Component)Component.text(s,NamedTextColor.GRAY)).toList());i.setItemMeta(meta);h.inventory.setItem(slot,i);if(action!=null)h.actions.put(slot,action);}
  private void go(Holder h,int slot,Material m,String name,String page,String... lore){button(h,slot,m,name,p->open(p,page),lore);}
  private void cmd(Holder h,int slot,Material m,String name,String command,String... lore){button(h,slot,m,name,p->{p.closeInventory();p.performCommand(command);},lore);}
  private void back(Holder h,String page){go(h,49,Material.ARROW,"Back",page);}
- public void open(Player p,String screen){if(p.isDead()||plugin.fusions().active(p))return;boolean admin=screen.startsWith("admin");if(admin&&!p.hasPermission("dragonuniverse.admin"))return;var d=plugin.profile(p);if(!admin&&screen.equals("main")&&(d.race==null||d.characterName.isBlank())){open(p,"character");return;}var h=page(p,screen.replace('_',' '),admin);
+ public void open(Player p,String screen){if(p.isDead()||plugin.fusions().active(p))return;boolean admin=screen.startsWith("admin");if(admin&&!p.hasPermission("dragonuniverse.admin"))return;var d=plugin.profile(p);if(!admin&&screen.equals("main")&&(d.race==null||d.characterName.isBlank())){open(p,"character");return;}String title=screen.equals("character")?(CharacterCreation.complete(d)?"Warrior profile":"Character creation"):screen.startsWith("race_confirm_")?"Confirm race":screen.replace('_',' ');
+ var h=page(p,title,admin);
+ if(screen.startsWith("race_confirm_")){
+  try{var race=Profile.Race.valueOf(screen.substring("race_confirm_".length()).toUpperCase(Locale.ROOT));confirmRacePage(h,p,d,race);p.openInventory(h.inventory);}catch(IllegalArgumentException ex){open(p,"character");}return;
+ }
  switch(screen){
  case "main" -> {button(h,4,Material.NETHER_STAR,"Warrior profile",null,"Level "+d.level(),"Race: "+d.race,"Power: "+(long)d.power());go(h,10,Material.PLAYER_HEAD,"Character","character");cmd(h,11,Material.IRON_SWORD,"Attributes","stats");go(h,12,Material.BLAZE_POWDER,"Transformations","forms");cmd(h,13,Material.FIRE_CHARGE,"Techniques","techniques");go(h,14,Material.BOOK,"Training","training");go(h,15,Material.WRITABLE_BOOK,"Story campaign","story");go(h,16,Material.GOLD_NUGGET,"Dragon Balls","wishes");go(h,20,Material.ENDER_PEARL,"Fusion","fusion");go(h,21,Material.COMPASS,"Planets","planets");go(h,22,Material.GOLDEN_SWORD,"Tournaments","tournament");go(h,23,Material.REDSTONE,"Power & combat","power");go(h,24,Material.ENCHANTED_BOOK,"Mastery","mastery");cmd(h,31,Material.CHEST,"Equipment recipes","equipment");go(h,30,Material.EXPERIENCE_BOTTLE,"Progression","progression");if(p.hasPermission("dragonuniverse.admin"))go(h,40,Material.COMMAND_BLOCK,"Administration","admin");}
- case "character" -> {button(h,4,Material.PLAYER_HEAD,d.characterName.isEmpty()?"Choose your race":d.characterName,null,"Race: "+d.race,"Boon: "+d.trait,"Flaw: "+d.flaw,"Select a race, then type /name <name> in chat.");int k=10;String[] benefits={"Low-health melee bonus","Faster mastery","Regeneration","Damage resistance","Infinite Ki (no charging needed)","Lower Ki costs"};for(var race:Profile.Race.values()){if(d.race!=null&&d.race!=race)continue;button(h,k++,Material.PLAYER_HEAD,race.name(),q->{if(!plugin.profile(q).trait.isEmpty()){q.sendMessage("Character already created.");return;}pendingRace.put(q.getUniqueId(),race);q.closeInventory();q.sendMessage("§6Race selected: "+race+". §fType /name <your character name> in chat to finish creation.");},benefits[race.ordinal()],"Permanent race; random boon and flaw at creation.");}back(h,"main");}
+ case "character" -> characterPage(h,p,d);
  case "progression" -> {button(h,4,Material.EXPERIENCE_BOTTLE,"Level "+d.level(),null,"XP: "+com.kodari.dragonuniverse.character.Stats.xpIntoLevel(d.xp)+" / "+com.kodari.dragonuniverse.character.Stats.xpForNext(d.xp),"Attribute points: "+d.points,"Saiyan path: "+d.saiyanPath);go(h,20,Material.BLAZE_POWDER,"Transformation requirements","forms");go(h,21,Material.BOOK,"Mastery progress","mastery");cmd(h,22,Material.FIRE_CHARGE,"Technique requirements","techniques");go(h,23,Material.WRITABLE_BOOK,"Campaign progress","story");go(h,24,Material.IRON_BLOCK,"Training progress","training");back(h,"main");}
  case "forms" -> {int k=9;for(String f:new TreeSet<>(Forms.ALL.keySet())){if(f.equals("kaioken"))continue;boolean eligible=Forms.canChoose(d,f);button(h,k++,Forms.unlock(d,f)?Material.BLAZE_POWDER:Material.GRAY_DYE,f.replace('_',' '),q->{if(eligible)open(q,"confirm_"+f);else{q.closeInventory();q.performCommand("transform "+f);}},Forms.requirements(d,f),"Mastery: "+d.mastery.getOrDefault(f,0)+"%",d.form.equals(f)?"ACTIVE":"Click to activate / choose path");}cmd(h,35,Material.MILK_BUCKET,"Return to base","transform base");go(h,40,Material.REDSTONE,"Kaioken","kaioken");back(h,"main");}
  case "confirm_super_saiyan_4","confirm_super_saiyan_god" -> {String f=screen.substring(8);cmd(h,22,Material.LIME_DYE,"Confirm permanent path","transform choose "+f,"This permanently excludes the opposing Saiyan branch.");back(h,"forms");}
