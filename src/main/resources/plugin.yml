@@ -62,7 +62,8 @@ commands:
   power:
     description: Suppress or release Ki
   aerial:
-    description: Aerial combat movement
+    description: Aerial combat movement and ground slam
+    usage: /aerial <launch|pursue|burst|slam>
   clash:
     description: Boost an active beam struggle
   equipment:

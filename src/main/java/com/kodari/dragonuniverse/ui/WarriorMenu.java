@@ -142,6 +142,8 @@ public final class WarriorMenu implements Listener {
    boolean enabled=plugin.getConfig().getBoolean("terrain.abilities."+id,true);
    adminAction(h,slots[i],enabled?Material.LIME_DYE:Material.RED_DYE,TechniqueMenu.NAMES.get(i)+": "+enabled,"terrain ability "+id+" "+(enabled?"off":"on"),"admin_terrain_abilities");
   }
+  boolean slam=plugin.getConfig().getBoolean("terrain.abilities.groundslam",true);
+  adminAction(h,31,slam?Material.LIME_DYE:Material.RED_DYE,"Ground slam: "+slam,"terrain ability groundslam "+(slam?"off":"on"),"admin_terrain_abilities");
   back(h,"admin_terrain");
  }
  private void adminPlayers(Holder h,int requestedPage){
@@ -355,7 +357,7 @@ public final class WarriorMenu implements Listener {
  case "dance","potara","accept" -> {int k=9;for(Player q:Bukkit.getOnlinePlayers()){if(k>=45)break;if(q==p||q.getWorld()!=p.getWorld()||q.getLocation().distanceSquared(p.getLocation())>9)continue;cmd(h,k++,Material.PLAYER_HEAD,q.getName(),screen.equals("accept")?"fusion accept "+q.getName():"fusion invite "+q.getName()+" "+screen);}back(h,"fusion");}
  case "planets" -> {var section=plugin.getConfig().getConfigurationSection("adventure.planets");int k=9;if(section!=null)for(String id:section.getKeys(false)){if(k>=45)break;cmd(h,k++,Material.ENDER_PEARL,id,"planet "+id);}back(h,"main");}
  case "tournament" -> {cmd(h,20,Material.GOLDEN_SWORD,"Join tournament","tournament join");cmd(h,22,Material.BOOK,"Status","tournament status");cmd(h,24,Material.BARRIER,"Leave","tournament leave");back(h,"main");}
- case "power" -> {int k=9;for(int n=10;n<=100;n+=10)cmd(h,k++,Material.REDSTONE,"Release "+n+"%","power "+n);cmd(h,23,Material.FEATHER,"Toggle flight","kifly");cmd(h,24,Material.BLAZE_POWDER,d.infiniteKi()?"Infinite Ki":"Charge Ki","ki charge");cmd(h,25,Material.IRON_SWORD,"Aerial launch","aerial launch");back(h,"main");}
+ case "power" -> {int k=9;for(int n=10;n<=100;n+=10)cmd(h,k++,Material.REDSTONE,"Release "+n+"%","power "+n);cmd(h,23,Material.FEATHER,"Toggle flight","kifly");cmd(h,24,Material.BLAZE_POWDER,d.infiniteKi()?"Infinite Ki":"Charge Ki","ki charge");cmd(h,25,Material.IRON_SWORD,"Aerial launch","aerial launch","Arm your next hit; 15 stamina.");cmd(h,29,Material.FEATHER,"Pursue target","aerial pursue","Close in on your recent opponent; 12 stamina.");cmd(h,31,Material.FIRE_CHARGE,"Flight burst","aerial burst","15 Ki; requires active Ki flight.");cmd(h,33,Material.ANVIL,"Ground slam","aerial slam","Arm for 5 seconds; 20 stamina on airborne hit.","Both fighters must be airborne; 6s cooldown.");back(h,"main");}
  case "mastery","technique_mastery" -> masteryPage(h,d,screen.equals("technique_mastery"));
  case "admin" -> adminHome(h,p);
  case "admin_terrain" -> adminTerrain(h,p);
