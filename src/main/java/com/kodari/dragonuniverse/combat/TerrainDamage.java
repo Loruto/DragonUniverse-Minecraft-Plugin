@@ -1,41 +1,116 @@
 package com.kodari.dragonuniverse.combat;
+
 import com.kodari.dragonuniverse.DragonUniversePlugin;
 import org.bukkit.*;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.*;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.util.Vector;
+import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import java.util.*;
 
-/** Permanent, bounded terrain impacts. Protection plugins may cancel each block event. */
+/** Permanent impacts; every edited block is independently checked. Debris is cosmetic only. */
 public final class TerrainDamage {
- private final DragonUniversePlugin plugin;
- private int budget=24;
- private final Set<FallingBlock> debris=new HashSet<>();
- private static final Set<Material> SAFE=EnumSet.of(Material.DIRT,Material.GRASS_BLOCK,Material.COARSE_DIRT,Material.STONE,Material.COBBLESTONE,Material.SAND,Material.RED_SAND,Material.GRAVEL,Material.NETHERRACK,Material.DEEPSLATE,Material.TUFF);
- public TerrainDamage(DragonUniversePlugin plugin){this.plugin=plugin;}
- public void resetBudget(){budget=Math.max(0,Math.min(64,plugin.getConfig().getInt("terrain.max-per-tick",24)));debris.removeIf(e->!e.isValid());}
- public boolean enabled(World w){var c=plugin.getConfig();return c.getBoolean("terrain.enabled",true)&&(c.getBoolean("terrain.all-worlds",true)?!c.getStringList("terrain.excluded-worlds").contains(w.getName()):c.getStringList("terrain.worlds").contains(w.getName()));}
- public boolean impact(Player owner,Location center,String ability,double power){
-  var w=center.getWorld();var c=plugin.getConfig();
-  if(plugin.adventures().inDuel(owner)||budget<=0||!enabled(w)||(owner.getGameMode()!=GameMode.SURVIVAL&&owner.getGameMode()!=GameMode.CREATIVE)||!c.getBoolean("terrain.abilities."+ability,true))return false;
-  int base=Math.max(0,Math.min(5,c.getInt("terrain.radius",2)));
-  int radius=Math.min(5,Math.max(0,(int)Math.round(base*Math.sqrt(Math.max(0,power)/18.0))));
-  int limit=Math.min(Math.max(0,Math.min(64,c.getInt("terrain.max-per-impact",24))),Math.max(1,(int)Math.ceil(power*.9)));
-  Set<String> allowed=new HashSet<>(c.getStringList("terrain.materials"));
-  Location arena=c.getLocation("adventure.arena-a");
-  int ox=center.getBlockX(),oy=center.getBlockY(),oz=center.getBlockZ(),attempts=0;
-  outer: for(int ring=0;ring<=radius;ring++)for(int x=-ring;x<=ring;x++)for(int y=-ring;y<=ring;y++)for(int z=-ring;z<=ring;z++){
-   if(Math.max(Math.abs(x),Math.max(Math.abs(y),Math.abs(z)))!=ring||x*x+y*y+z*z>radius*radius)continue;
-   if(attempts>=limit||budget<=0)break outer;
-   int bx=ox+x,by=oy+y,bz=oz+z;if(by<w.getMinHeight()||by>=w.getMaxHeight()||!w.isChunkLoaded(bx>>4,bz>>4))continue;
-   var b=w.getBlockAt(bx,by,bz);if(arena!=null&&arena.getWorld()==w&&arena.distanceSquared(b.getLocation())<=45*45)continue;if(!SAFE.contains(b.getType())||!allowed.contains(b.getType().name())||!w.getWorldBorder().isInside(b.getLocation().add(.5,.5,.5)))continue;
-   attempts++;budget--;var data=b.getBlockData();var event=new BlockBreakEvent(b,owner);event.setDropItems(false);event.setExpToDrop(0);Bukkit.getPluginManager().callEvent(event);if(event.isCancelled()||!b.getBlockData().equals(data))continue;
-   b.setType(Material.AIR,false);
-   if(c.getBoolean("terrain.debris",true)&&attempts<=4&&debris.size()<Math.max(0,Math.min(32,c.getInt("terrain.debris-max",24)))){
-    FallingBlock f=w.spawnFallingBlock(b.getLocation().add(.5,.1,.5),data);f.setDropItem(false);f.setCancelDrop(true);f.setHurtEntities(false);f.setVelocity(new Vector(x*.13,.35+Math.random()*.25,z*.13));debris.add(f);Bukkit.getScheduler().runTaskLater(plugin,()->{f.remove();debris.remove(f);},30);
-   }
-  }
-  return center.getBlock().isPassable();
- }
- public void shutdown(){debris.forEach(Entity::remove);debris.clear();}
+    private final DragonUniversePlugin plugin;
+    private int budget=24;
+    private int debrisBudget;
+    private long tick;
+    private record Debris(BlockDisplay display,Location origin,Vector velocity,long started){}
+    private final List<Debris> debris=new ArrayList<>();
+    private static final Set<Material> SAFE=EnumSet.of(Material.DIRT,Material.GRASS_BLOCK,Material.COARSE_DIRT,Material.STONE,Material.COBBLESTONE,Material.SAND,Material.RED_SAND,Material.GRAVEL,Material.NETHERRACK,Material.DEEPSLATE,Material.TUFF);
+    public TerrainDamage(DragonUniversePlugin plugin){this.plugin=plugin;}
+    public void resetBudget(){
+        tick++;
+        var c=plugin.getConfig();
+        budget=Math.max(0,Math.min(64,c.getInt("terrain.max-per-tick",24)));
+        debrisBudget=Math.max(0,Math.min(16,c.getInt("terrain.debris-per-tick",8)));
+        int cap=Math.max(0,Math.min(32,c.getInt("terrain.debris-max",24)));
+        for(var it=debris.iterator();it.hasNext();){
+            Debris d=it.next();long age=tick-d.started;
+            if(!d.display.isValid()||age>=24||!c.getBoolean("terrain.debris",true)||debris.size()>cap){
+                d.display.remove();it.remove();continue;
+            }
+            if(age%2!=0)continue;
+            Location at=d.origin.clone().add(d.velocity.clone().multiply(age)).add(0,-.035*age*age,0);
+            if(!loaded(at)||at.getY()<at.getWorld().getMinHeight()||at.getY()>=at.getWorld().getMaxHeight()){
+                d.display.remove();it.remove();continue;
+            }
+            d.display.teleport(at);
+        }
+    }
+    public boolean enabled(World w){var c=plugin.getConfig();return c.getBoolean("terrain.enabled",true)&&(c.getBoolean("terrain.all-worlds",true)?!c.getStringList("terrain.excluded-worlds").contains(w.getName()):c.getStringList("terrain.worlds").contains(w.getName()));}
+    private static boolean loaded(Location at){
+        return at.getWorld().isChunkLoaded(at.getBlockX()>>4,at.getBlockZ()>>4);
+    }
+    private static boolean nearArena(Location arena,Location at){
+        return arena!=null&&arena.getWorld()==at.getWorld()&&arena.distanceSquared(at)<=45*45;
+    }
+    private boolean eligible(Block block,Set<String> allowed,Location arenaA,Location arenaB){
+        Location at=block.getLocation();
+        return SAFE.contains(block.getType())&&allowed.contains(block.getType().name())
+            &&!nearArena(arenaA,at)&&!nearArena(arenaB,at)&&block.getWorld().getWorldBorder().isInside(at.add(.5,.5,.5));
+    }
+    private boolean remove(Player owner,Block block,BlockData before){
+        BlockBreakEvent event=new BlockBreakEvent(block,owner);
+        event.setDropItems(false);event.setExpToDrop(0);
+        Bukkit.getPluginManager().callEvent(event);
+        if(event.isCancelled()||!loaded(block.getLocation())||!block.getBlockData().equals(before))return false;
+        block.setType(Material.AIR,false);
+        return true;
+    }
+    public boolean impact(Player owner,Location center,String ability,double power,boolean beam,Vector direction){
+        var w=center.getWorld();var c=plugin.getConfig();
+        if(owner.isDead()||!owner.isOnline()||owner.getWorld()!=w||plugin.adventures().inDuel(owner)||budget<=0||!enabled(w)
+            ||(owner.getGameMode()!=GameMode.SURVIVAL&&owner.getGameMode()!=GameMode.CREATIVE)||!c.getBoolean("terrain.abilities."+ability,true)
+            ||!loaded(center)||!Double.isFinite(power)||power<=0)return false;
+        int radius=TerrainGeometry.radius(c.getInt("terrain.radius",2),power);
+        int limit=TerrainGeometry.limit(c.getInt("terrain.max-per-impact",24),power);
+        if(limit==0)return false;
+        Set<String> allowed=new HashSet<>(c.getStringList("terrain.materials"));
+        Location arenaA=c.getLocation("adventure.arena-a"),arenaB=c.getLocation("adventure.arena-b");
+        var hit=center.getBlock();
+        // Never excavate around a forbidden/cancelled initial collision.
+        if(!eligible(hit,allowed,arenaA,arenaB))return false;
+        BlockData initial=hit.getBlockData();budget--;
+        if(!remove(owner,hit,initial))return false;
+        emitDebris(hit.getLocation(),initial,new TerrainGeometry.Offset(0,0,0),power);
+        int attempts=1;
+        var shape=c.getBoolean("terrain.shaped-impacts",true)
+            ?TerrainGeometry.shape(beam,direction.getX(),direction.getY(),direction.getZ())
+            :TerrainGeometry.Shape.SPHERE;
+        int ox=center.getBlockX(),oy=center.getBlockY(),oz=center.getBlockZ();
+        for(var offset:TerrainGeometry.offsets(shape,radius)){
+            if(attempts>=limit||budget<=0)break;
+            if(offset.x()==0&&offset.y()==0&&offset.z()==0)continue;
+            int x=ox+offset.x(),y=oy+offset.y(),z=oz+offset.z();
+            if(y<w.getMinHeight()||y>=w.getMaxHeight()||!w.isChunkLoaded(x>>4,z>>4))continue;
+            Block block=w.getBlockAt(x,y,z);
+            if(!eligible(block,allowed,arenaA,arenaB))continue;
+            attempts++;budget--;BlockData data=block.getBlockData();
+            if(remove(owner,block,data))emitDebris(block.getLocation(),data,offset,power);
+        }
+        return loaded(center)&&center.getBlock().isPassable();
+    }
+    private void emitDebris(Location base,BlockData data,TerrainGeometry.Offset offset,double power){
+        var c=plugin.getConfig();
+        if(!c.getBoolean("terrain.debris",true)||debrisBudget<=0||debris.size()>=Math.max(0,Math.min(32,c.getInt("terrain.debris-max",24)))||!loaded(base))return;
+        if(base.getWorld().getPlayers().stream().noneMatch(p->p.getLocation().distanceSquared(base)<1024))return;
+        debrisBudget--;
+        Location origin=base.clone().add(.2,.15,.2);
+        double speed=Math.min(.32,.08+Math.sqrt(power)*.015);
+        Vector velocity=new Vector(offset.x(),0,offset.z());
+        if(velocity.lengthSquared()==0)velocity=new Vector(Math.random()-.5,0,Math.random()-.5);
+        if(velocity.lengthSquared()>1e-8)velocity.normalize().multiply(speed);
+        velocity.setY(.28+Math.min(.3,Math.sqrt(power)*.035));
+        BlockDisplay display=base.getWorld().spawn(origin,BlockDisplay.class,e->{
+            e.setBlock(data);e.setPersistent(false);e.setGravity(false);e.setInvulnerable(true);
+            e.setTeleportDuration(2);e.setViewRange(.6f);
+            e.setTransformation(new Transformation(new Vector3f(),new Quaternionf(),new Vector3f(.6f),new Quaternionf()));
+        });
+        debris.add(new Debris(display,origin,velocity,tick));
+    }
+    public void shutdown(){debris.forEach(d->d.display.remove());debris.clear();}
 }
