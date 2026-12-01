@@ -21,3 +21,9 @@ Paper 26.3 / Java 25. This is a source update from Beta 11; no client mods. No n
 ## Verification
 
 11 dependency-free Java assertion suites passed, including 10,000 repeated Android Ki spends/ticks and mixed-race fusion, Kaioken strain, finite Ki and invalid costs. These do not execute Bukkit/Paper listeners or validate Minecraft client rendering. Full Paper compilation and real server load/multiplayer testing have not been performed in this environment. See MULTIPLAYER-QA.md for test procedure; do not call production-ready until verified.
+
+## Development build — hosted pack acknowledgement
+
+DragonUniverse now sends a separately identified hosted pack and tracks its client status per connection. Other packs' load, decline or discard events previously changed eligibility for hair, energy displays and graphical HUDs. Staff can inspect the hosted status and see whether the manual override is active with `/duadmin inspect <player>`.
+
+Use the existing Beta 11/12 ZIP and hosted URL. This change uses no new config keys or profile migrations. To test or roll back, stop the disposable server and swap only the plugin JAR. CI checks the ZIP against its sources, namespaced model/texture/font/sound references and configured SHA-1. The multiplayer QA matrix records pending two-client visual checks and the owner's one-player freeze report.

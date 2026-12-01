@@ -10,6 +10,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+      - run: python3 tools/check_pack.py
       - run: bash tools/test_core.sh
       - run: mvn --batch-mode --no-transfer-progress clean package
       - uses: actions/upload-artifact@v4

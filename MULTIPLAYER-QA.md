@@ -57,3 +57,11 @@ A successful Maven build, zero reproducible critical/high-severity failures in M
 - Enter projectile view range after a shot starts, or leave its range: verify immediate initial visibility and eventual hide, no persistent models. Check two clients with different pack acceptance.
 - With identical player count, location, hardware and config, capture baseline and updated spark profiles using `/spark profiler start --timeout 60` and `/spark tps`. Include idle, transformations, sustained beams, terrain impacts, fusions, and at least one periodic save window. Report TPS, MSPT and profiler link; no measured performance claim until then.
 - Back up terrain; confirm default-on destruction and tournament protection. No automatic restoration.
+
+## Beta 12 hosted pack and single-player freeze
+
+| Case | Procedure | Required observation | Live result |
+|---|---|---|---|
+| Pack identity | With manual override off, offer DragonUniverse and another pack with distinct IDs. Load DragonUniverse, then decline or discard the other pack. Repeat with the outcomes reversed. | Inspect reports only DragonUniverse's hosted status. Hair, attack models and HUD glyphs follow that client's own loaded pack. Particles and text remain usable on decline. | NOT RUN |
+| Reconnect and mixed viewers | A accepts, B declines. Rejoin A, swap forms rapidly, power down, cast a blast. Repeat with an intentionally failed pack URL, then with the manual override enabled. | No previous session status leaks. Inspect distinguishes hosted status from the manual assumption. Check self in F5 and observer separately, including original skin restoration. | NOT RUN |
+| One-player freeze | Owner reported freezes with one player on an earlier build. In a disposable world record Paper build, JVM, hardware, plugins, pack status and view distance. With one player, idle through two 60-second save windows, then repeat while transforming, casting and opening a menu separately. Capture a spark profile covering the stall, the time/action, MSPT, client FPS and any watchdog stack from the same interval. Repeat with the same world and settings on both builds before raising concurrency. | Identify which thread and operation stalls, or record that the freeze did not reproduce. Compare server tick times and client frame rate separately. | REPORTED on earlier build; cause and Beta 12 result unverified |
