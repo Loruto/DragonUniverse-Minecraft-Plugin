@@ -110,6 +110,7 @@ public final class WarriorMenu implements Listener {
   go(h,12,Material.REDSTONE,"Performance","admin_performance","Visual and projectile budgets");icon(h,12,"menu_settings");
   go(h,14,Material.PLAYER_HEAD,"Manage players","admin_players","Inspect, restore and force forms");
   go(h,16,Material.FIRE_CHARGE,"Ability terrain settings","admin_terrain_abilities");
+  go(h,38,Material.TOTEM_OF_UNDYING,"Lives & permanent death","admin_lives","Mode: "+plugin.lives().mode());
   cmd(h,20,Material.ZOMBIE_HEAD,"Spawn boss","duadmin spawnboss");
   cmd(h,22,Material.BOOK,"Spawn master","duadmin spawnmaster");
   cmd(h,24,Material.IRON_BLOCK,"Set gravity room","duadmin setgravity");
@@ -118,6 +119,23 @@ public final class WarriorMenu implements Listener {
   cmd(h,32,Material.BOOK,"All staff commands","duadmin help");
   button(h,34,Material.PAPER,"Planet locations",null,"/duadmin setplanet <id> at your current position");
   back(h,"main");
+ }
+ private void adminLives(Holder h){
+  frame(h);var system=plugin.lives();String page="admin_lives";
+  button(h,4,Material.TOTEM_OF_UNDYING,"Lives & permanent death",null,"Mode: "+system.mode(),"Life limit: "+system.limit(),"Changes apply to existing recorded deaths.","No character files are deleted.");
+  adminAction(h,11,Material.LIME_DYE,"Disable life restrictions","lives mode off",page);
+  adminAction(h,13,Material.GOLDEN_APPLE,"Enable limited lives","lives mode lives",page,"May eliminate players with existing recorded deaths.");
+  go(h,15,Material.WITHER_SKELETON_SKULL,"Review permanent death","admin_lives_confirm","One life; recorded deaths still count.");
+  int k=19;for(int n:new int[]{1,2,3,5,10,20,100})adminAction(h,k++,Material.PAPER,"Maximum lives: "+n,"lives maximum "+n,page);
+  boolean exempt=plugin.getConfig().getBoolean("lives.exempt-duels",true);
+  adminAction(h,31,Material.GOLDEN_SWORD,"Duel exemption: "+exempt,"lives duels "+(exempt?"off":"on"),page);
+  go(h,40,Material.PLAYER_HEAD,"Player management","admin_players","Revive individual players with /duadmin lives revive <player>.");
+  back(h,"admin");
+ }
+ private void adminLifeConfirm(Holder h){
+  frame(h);button(h,4,Material.WITHER_SKELETON_SKULL,"Confirm permanent death",null,"One life only; existing recorded deaths count.","Eliminated players become spectators.","No save data deleted; staff can revive.");
+  adminAction(h,22,Material.RED_DYE,"Enable permanent death","lives mode permadeath","admin_lives");
+  back(h,"admin_lives");
  }
  private void adminTerrain(Holder h,Player p){
   frame(h);var c=plugin.getConfig();String page="admin_terrain";
@@ -170,7 +188,7 @@ public final class WarriorMenu implements Listener {
    "Attribute points: "+d.points);
   button(h,4,Material.NETHER_STAR,d.characterName,null,
    "Race: "+CharacterCreation.card(d.race).label(),"Base power: "+(long)d.power(),
-   "Active: "+Kaioken.label(d),"Power release: "+d.release+"%");
+   "Active: "+Kaioken.label(d),"Power release: "+d.release+"%",plugin.lives().label(p));
   button(h,7,Material.GLOWSTONE_DUST,"Energy reserves",null,
    "Ki: "+d.kiLabel(),"Stamina: "+(int)d.stamina+"/"+(int)d.maxStamina(),
    "Health: "+Math.round(p.getHealth())+"/"+Math.round(p.getMaxHealth()));
@@ -192,7 +210,7 @@ public final class WarriorMenu implements Listener {
   go(h,38,Material.NETHER_STAR,"Racial advancement","racial","Rank "+RaceProgression.rank(d)+"/3","Spend earned training points.");
   var objective=DashboardView.next(d);
   go(h,29,Material.COMPASS,"Next objective","progression",objective.title(),objective.detail());
-  cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","21 tutorial pages; available without the pack");icon(h,31,"menu_guide");
+  cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","22 tutorial pages; available without the pack");icon(h,31,"menu_guide");
   button(h,33,Material.PAPER,"Visual status",null,h.menuArt?"Beta 13 menu art available":h.packed?"Existing pack models active":"Vanilla icons active","Install the matching pack for models and HUD art.");
   if(p.hasPermission("dragonuniverse.admin")){go(h,40,Material.COMMAND_BLOCK,"Administration","admin");icon(h,40,"menu_admin");}
   button(h,49,Material.BARRIER,"Close",Player::closeInventory);
@@ -404,7 +422,7 @@ public final class WarriorMenu implements Listener {
   cmd(h,31,Material.MILK_BUCKET,"Disable Kaioken","kaioken off");
   back(h,"forms");
  }
- public void open(Player p,String screen){if(p.isDead()||plugin.fusions().active(p))return;boolean admin=screen.startsWith("admin");if(admin&&!p.hasPermission("dragonuniverse.admin"))return;var d=plugin.profile(p);if(!admin&&screen.equals("main")&&(d.race==null||d.characterName.isBlank())){open(p,"character");return;}String title=screen.equals("character")?(CharacterCreation.complete(d)?"Warrior profile":"Character creation"):screen.startsWith("race_confirm_")?"Confirm race":screen.replace('_',' ');
+ public void open(Player p,String screen){if(p.isDead()||plugin.fusions().active(p))return;boolean admin=screen.startsWith("admin");if(admin&&!p.hasPermission("dragonuniverse.admin"))return;if(!admin&&plugin.lives().eliminated(p))return;var d=plugin.profile(p);if(!admin&&screen.equals("main")&&(d.race==null||d.characterName.isBlank())){open(p,"character");return;}String title=screen.equals("character")?(CharacterCreation.complete(d)?"Warrior profile":"Character creation"):screen.startsWith("race_confirm_")?"Confirm race":screen.replace('_',' ');
  var h=page(p,title,admin);
  if(screen.startsWith("race_confirm_")){
   try{var race=Profile.Race.valueOf(screen.substring("race_confirm_".length()).toUpperCase(Locale.ROOT));confirmRacePage(h,p,d,race);p.openInventory(h.inventory);}catch(IllegalArgumentException ex){open(p,"character");}return;
@@ -428,14 +446,16 @@ public final class WarriorMenu implements Listener {
  case "power" -> {int k=9;for(int n=10;n<=100;n+=10)cmd(h,k++,Material.REDSTONE,"Release "+n+"%","power "+n);cmd(h,23,Material.FEATHER,"Toggle flight","kifly");cmd(h,24,Material.BLAZE_POWDER,d.infiniteKi()?"Infinite Ki":"Charge Ki","ki charge");cmd(h,25,Material.IRON_SWORD,"Aerial launch","aerial launch","Arm your next hit; 15 stamina.");cmd(h,29,Material.FEATHER,"Pursue target","aerial pursue","Close in on your recent opponent; 12 stamina.");cmd(h,31,Material.FIRE_CHARGE,"Flight burst","aerial burst","15 Ki; requires active Ki flight.");cmd(h,33,Material.ANVIL,"Ground slam","aerial slam","Arm for 5 seconds; 20 stamina on airborne hit.","Both fighters must be airborne; 6s cooldown.");back(h,"main");}
  case "mastery","technique_mastery" -> masteryPage(h,d,screen.equals("technique_mastery"));
  case "admin" -> adminHome(h,p);
+ case "admin_lives" -> adminLives(h);
+ case "admin_lives_confirm" -> adminLifeConfirm(h);
  case "admin_terrain" -> adminTerrain(h,p);
  case "admin_terrain_abilities" -> adminTerrainAbilities(h);
  case "admin_performance" -> {int k=20;for(String quality:List.of("low","balanced","high"))button(h,k++,Material.REDSTONE,quality,q->{var c=plugin.getConfig();int interval=quality.equals("low")?20:quality.equals("high")?4:8;c.set("visual.aura-interval",interval);c.set("visual.aura-particles",quality.equals("low")?2:quality.equals("high")?6:4);c.set("combat.trail-interval",quality.equals("low")?3:quality.equals("high")?1:2);c.set("combat.max-shots",quality.equals("low")?16:quality.equals("high")?48:24);plugin.saveConfig();plugin.getLogger().info("Admin "+q.getName()+": performance preset "+quality);open(q,"admin_performance");});back(h,"admin");}
  case "admin_players" -> adminPlayers(h,0);
- default -> {if(screen.startsWith("admin_players_")){try{adminPlayers(h,Integer.parseInt(screen.substring("admin_players_".length())));}catch(NumberFormatException ex){return;}}else if(screen.startsWith("admin_target_")){String name=screen.substring("admin_target_".length());if(Bukkit.getPlayerExact(name)==null)return;cmd(h,10,Material.BOOK,"Inspect","duadmin inspect "+name);cmd(h,11,Material.GOLDEN_APPLE,"Restore","duadmin restore "+name);cmd(h,12,Material.EXPERIENCE_BOTTLE,"Give 100 XP","duadmin xp "+name+" 100");cmd(h,13,Material.NETHER_STAR,"Give 10 points","duadmin points "+name+" 10");int k=0;int[] slots={14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,41,42,43};for(String f:new TreeSet<>(Forms.ALL.keySet()))cmd(h,slots[k++],Material.BLAZE_POWDER,"Force "+ProgressionView.label(f),"duadmin transform "+name+" "+f);cmd(h,40,Material.MILK_BUCKET,"Force base","duadmin transform "+name+" base");back(h,"admin_players");}else return;}
+ default -> {if(screen.startsWith("admin_players_")){try{adminPlayers(h,Integer.parseInt(screen.substring("admin_players_".length())));}catch(NumberFormatException ex){return;}}else if(screen.startsWith("admin_target_")){String name=screen.substring("admin_target_".length());if(Bukkit.getPlayerExact(name)==null)return;cmd(h,10,Material.BOOK,"Inspect","duadmin inspect "+name);cmd(h,11,Material.GOLDEN_APPLE,"Restore","duadmin restore "+name);cmd(h,12,Material.EXPERIENCE_BOTTLE,"Give 100 XP","duadmin xp "+name+" 100");cmd(h,13,Material.NETHER_STAR,"Give 10 points","duadmin points "+name+" 10");int k=0;int[] slots={14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,41,42,43};for(String f:new TreeSet<>(Forms.ALL.keySet()))cmd(h,slots[k++],Material.BLAZE_POWDER,"Force "+ProgressionView.label(f),"duadmin transform "+name+" "+f);cmd(h,40,Material.MILK_BUCKET,"Force base","duadmin transform "+name+" base");cmd(h,46,Material.TOTEM_OF_UNDYING,"Restore all lives","duadmin lives revive "+name);back(h,"admin_players");}else return;}
  }
  p.openInventory(h.inventory);
  }
- @EventHandler public void click(InventoryClickEvent e){if(!(e.getView().getTopInventory().getHolder() instanceof Holder h))return;e.setCancelled(true);if(!(e.getWhoClicked() instanceof Player p)||!h.owner.equals(p.getUniqueId())||!e.isLeftClick()||p.isDead()||plugin.fusions().active(p)||h.admin&&!p.hasPermission("dragonuniverse.admin"))return;var action=h.actions.get(e.getRawSlot());if(action!=null)Bukkit.getScheduler().runTask(plugin,()->{if(p.isOnline()&&!p.isDead()&&!plugin.fusions().active(p)&&(!h.admin||p.hasPermission("dragonuniverse.admin"))&&p.getOpenInventory().getTopInventory().getHolder()==h)action.accept(p);});}
+ @EventHandler public void click(InventoryClickEvent e){if(!(e.getView().getTopInventory().getHolder() instanceof Holder h))return;e.setCancelled(true);if(!(e.getWhoClicked() instanceof Player p)||!h.owner.equals(p.getUniqueId())||!e.isLeftClick()||p.isDead()||plugin.fusions().active(p)||h.admin&&!p.hasPermission("dragonuniverse.admin"))return;var action=h.actions.get(e.getRawSlot());if(action!=null)Bukkit.getScheduler().runTask(plugin,()->{if(p.isOnline()&&!p.isDead()&&!plugin.fusions().active(p)&&(!h.admin||p.hasPermission("dragonuniverse.admin"))&&(h.admin||!plugin.lives().eliminated(p))&&p.getOpenInventory().getTopInventory().getHolder()==h)action.accept(p);});}
  @EventHandler public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Holder)e.setCancelled(true);}
 }

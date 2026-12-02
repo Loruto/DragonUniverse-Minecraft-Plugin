@@ -134,3 +134,9 @@ fusion:
 # Spread periodic profile writes across ticks rather than saving every player at once.
 performance:
   saves-per-second: 2
+
+# Optional permanent death. Off preserves existing gameplay.
+lives:
+  mode: off # off, lives, permadeath
+  maximum: 3 # Used in lives mode; permadeath always uses 1
+  exempt-duels: true
