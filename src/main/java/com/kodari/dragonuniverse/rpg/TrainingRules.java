@@ -46,7 +46,7 @@ public final class TrainingRules {
     public static String objective(String type,Tier tier){
         return switch(type){
             case "meditation"->"Sneak in place for "+tier.seconds()+" seconds without taking damage.";
-            case "gravity"->"Stay in the gravity room for "+tier.seconds()+" seconds; "+tier.staminaPerSecond()+" stamina/sec.";
+            case "gravity"->GravityRules.intensity(tier.number()).g()+"g for "+tier.seconds()+" seconds; "+tier.staminaPerSecond()+" stamina/sec.";
             case "weights"->"Defeat "+tier.kills()+" hostile mobs within two minutes while wearing weights.";
             case "flight"->"Fly under your own Ki for "+tier.distance()+" blocks within two minutes.";
             default->"Unknown training";

@@ -114,12 +114,20 @@ public final class WarriorMenu implements Listener {
   go(h,38,Material.TOTEM_OF_UNDYING,"Lives & permanent death","admin_lives","Mode: "+plugin.lives().mode());
   cmd(h,20,Material.ZOMBIE_HEAD,"Spawn boss","duadmin spawnboss");
   go(h,22,Material.BOOK,"Place martial arts masters","admin_masters");
-  cmd(h,24,Material.IRON_BLOCK,"Set gravity room","duadmin setgravity");
+  go(h,24,Material.IRON_BLOCK,"Gravity chamber settings","admin_gravity");
   cmd(h,28,Material.COMPASS,"Set arena A here","duadmin setarena a");
   cmd(h,30,Material.COMPASS,"Set arena B here","duadmin setarena b");
   cmd(h,32,Material.BOOK,"All staff commands","duadmin help");
   button(h,34,Material.PAPER,"Planet locations",null,"/duadmin setplanet <id> at your current position");
   back(h,"main");
+ }
+ private void adminGravity(Holder h){
+  frame(h);var c=plugin.getConfig();var max=com.kodari.dragonuniverse.rpg.GravityRules.intensity(plugin.gravityMaximum());
+  button(h,4,Material.IRON_BLOCK,"Gravity chamber",null,"Configured: "+c.isSet("adventure.gravity"),"Radius: "+com.kodari.dragonuniverse.rpg.GravityRules.radius(c.getInt("adventure.gravity-radius",8))+" blocks","Maximum: "+max.g()+"g");
+  cmd(h,13,Material.COMPASS,"Set chamber here","duadmin setgravity");
+  int i=19;for(int radius:new int[]{4,8,12,16,24,32})adminAction(h,i++,Material.IRON_BLOCK,"Set radius "+radius,"gravityradius "+radius,"admin_gravity");
+  for(int tier=1;tier<=3;tier++){var intensity=com.kodari.dragonuniverse.rpg.GravityRules.intensity(tier);adminAction(h,29+(tier-1)*2,Material.REDSTONE,"Allow up to "+intensity.g()+"g","gravitymax "+intensity.g()+"g","admin_gravity");}
+  back(h,"admin");
  }
  private void adminMasters(Holder h){
   frame(h);button(h,4,Material.BOOK,"Martial arts masters",null,"Spawn at your current position.","Specialists have unique curricula and reduced lesson costs.");
@@ -194,15 +202,17 @@ public final class WarriorMenu implements Listener {
    String type=types[row];int slot=10+row*9;
    button(h,slot,icons[row],type,null,"Milestones: "+TrainingRules.milestones(d,type)+"/10","Attribute: "+RpgRules.TRAINING.get(type));
    for(var tier:TrainingRules.TIERS){
-    boolean unlocked=TrainingRules.unlocked(d,type,tier);
+    boolean unlocked=TrainingRules.unlocked(d,type,tier)&&(!type.equals("gravity")||tier.number()<=plugin.gravityMaximum());
+    String label=type.equals("gravity")?com.kodari.dragonuniverse.rpg.GravityRules.intensity(tier.number()).g()+"g":tier.label();
     String[] lore={TrainingRules.objective(type,tier),"Level "+tier.level()+" | prior sessions "+tier.previousSessions(),"Base rewards: "+tier.xp()+" XP / "+tier.tp()+" TP",unlocked?"Click to begin":"Requirements not met"};
-    if(unlocked)cmd(h,slot+tier.number(),icons[row],tier.label(),"specialtrain "+type+" "+tier.number(),lore);
-    else button(h,slot+tier.number(),Material.GRAY_DYE,tier.label(),null,lore);
+    if(unlocked)cmd(h,slot+tier.number(),icons[row],label,"specialtrain "+type+" "+tier.number(),lore);
+    else button(h,slot+tier.number(),Material.GRAY_DYE,label,null,lore);
    }
   }
   cmd(h,16,Material.EXPERIENCE_BOTTLE,"Claim combat challenge","training claim",d.trainingKills+"/5 kills");
   cmd(h,43,Material.BOOK,"Martial arts schools","training masters","Find different masters to learn specialized techniques.");
-  cmd(h,25,Material.BARRIER,"Cancel session","specialtrain cancel");
+  button(h,25,Material.PAPER,"Gravity chamber",null,plugin.inGravity(p)?"Inside chamber":"Visit the chamber to begin","Maximum: "+com.kodari.dragonuniverse.rpg.GravityRules.intensity(plugin.gravityMaximum()).g()+"g");
+  cmd(h,42,Material.BARRIER,"Cancel session","specialtrain cancel");
   button(h,34,Material.PAPER,"Active session",null,plugin.trainingStatus(p).isBlank()?"None":plugin.trainingStatus(p));
   back(h,"main");
  }
@@ -472,6 +482,7 @@ public final class WarriorMenu implements Listener {
  case "mastery","technique_mastery" -> masteryPage(h,d,screen.equals("technique_mastery"));
  case "admin" -> adminHome(h,p);
  case "admin_masters" -> adminMasters(h);
+ case "admin_gravity" -> adminGravity(h);
  case "admin_lives" -> adminLives(h);
  case "admin_lives_confirm" -> adminLifeConfirm(h);
  case "admin_terrain" -> adminTerrain(h,p);

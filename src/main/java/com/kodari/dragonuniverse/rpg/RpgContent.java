@@ -4,6 +4,7 @@ import com.kodari.dragonuniverse.DragonUniversePlugin;
 import com.kodari.dragonuniverse.character.*;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.*;
 import org.bukkit.event.*;
 import org.bukkit.event.entity.*;
@@ -19,7 +20,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /** Main-thread RPG content. Campaign encounters are owned by one participant. */
 public final class RpgContent implements Listener {
  private final DragonUniversePlugin plugin;
- private final NamespacedKey gear, ownerKey;
+ private final NamespacedKey gear, ownerKey, gravityPressure;
  private static final Map<String,Material> ITEMS=Map.of("dragon_radar",Material.COMPASS,"senzu",Material.PAPER,"training_weights",Material.PAPER,"battle_armor",Material.LEATHER_CHESTPLATE,"power_pole",Material.STICK);
  private record Encounter(UUID entity,String stage,long expires){}
  private static final class Trial {final String type;final TrainingRules.Tier tier;final Location origin;Location last;int ticks,kills;double distance;Trial(String type,TrainingRules.Tier tier,Location loc){this.type=type;this.tier=tier;origin=loc.clone();last=loc.clone();}}
@@ -30,7 +31,7 @@ public final class RpgContent implements Listener {
  private final Map<UUID,Long> targetUntil=new HashMap<>();
  private final Map<UUID,Long> launcher=new HashMap<>();
  private long seconds;
- public RpgContent(DragonUniversePlugin plugin){this.plugin=plugin;gear=new NamespacedKey(plugin,"rpg_gear");ownerKey=new NamespacedKey(plugin,"campaign_owner");}
+ public RpgContent(DragonUniversePlugin plugin){this.plugin=plugin;gear=new NamespacedKey(plugin,"rpg_gear");ownerKey=new NamespacedKey(plugin,"campaign_owner");gravityPressure=new NamespacedKey(plugin,"gravity_pressure");}
  private boolean normal(Player p){return p.isOnline()&&!p.isDead()&&!plugin.lives().eliminated(p)&&p.getGameMode()==GameMode.SURVIVAL&&plugin.profile(p).race!=null&&!plugin.fusions().active(p)&&!plugin.adventures().inDuel(p);}
  public ItemStack item(String id){Material m=ITEMS.get(id);if(m==null)throw new IllegalArgumentException("unknown equipment");var i=new ItemStack(m);var meta=i.getItemMeta();meta.displayName(Component.text(id.replace('_',' ')));meta.setItemModel(new NamespacedKey(plugin,id));meta.getPersistentDataContainer().set(gear,PersistentDataType.STRING,id);if(meta instanceof LeatherArmorMeta armor)armor.setColor(Color.fromRGB(0x384B82));i.setItemMeta(meta);return i;}
  private boolean is(ItemStack i,String id){return i!=null&&i.hasItemMeta()&&id.equals(i.getItemMeta().getPersistentDataContainer().get(gear,PersistentDataType.STRING))&&i.getType()==ITEMS.get(id);}
@@ -48,24 +49,50 @@ public final class RpgContent implements Listener {
  public void specialTraining(Player p,String[] args){
   if(!normal(p))return;
   UUID id=p.getUniqueId();var d=plugin.profile(p);String type=args.length==0?"":args[0].toLowerCase(Locale.ROOT);
-  if(type.equals("cancel")){if(trials.remove(id)!=null)p.sendMessage("Training cancelled.");return;}
+  if(type.equals("cancel")){if(endTrial(p))p.sendMessage("Training cancelled.");return;}
   if(!RpgRules.TRAINING.containsKey(type)){p.sendMessage("/specialtrain <meditation|gravity|weights|flight> [1|2|3] | cancel. Recovery: "+TrainingRules.recovery(d,System.currentTimeMillis())+"s.");return;}
-  int number=1;try{if(args.length>1)number=Integer.parseInt(args[1]);}catch(NumberFormatException ex){number=0;}
+  int number=1;try{if(args.length>1)number=type.equals("gravity")?GravityRules.parse(args[1]):Integer.parseInt(args[1]);}catch(NumberFormatException ex){number=0;}
   var tier=TrainingRules.tier(number);
-  if(tier==null||args.length>2){p.sendMessage("Choose training difficulty 1, 2 or 3.");return;}
+  if(tier==null||args.length>2){p.sendMessage(type.equals("gravity")?"Choose gravity intensity 2g, 5g or 10g.":"Choose training difficulty 1, 2 or 3.");return;}
   if(trials.containsKey(id)){p.sendMessage("Finish or cancel your active session first.");return;}
   if(!TrainingRules.eligible(d,type,tier,System.currentTimeMillis())){p.sendMessage(tier.label()+" requires level "+tier.level()+", "+tier.previousSessions()+" prior sessions, base form, no Kaioken and recovery: "+TrainingRules.recovery(d,System.currentTimeMillis())+"s.");return;}
   if(type.equals("weights")&&!is(p.getInventory().getItemInOffHand(),"training_weights")){p.sendMessage("Equip training weights in your offhand first.");return;}
-  if(type.equals("gravity")&&!inGravity(p)){p.sendMessage("Visit the configured gravity room first.");return;}
-  trials.put(id,new Trial(type,tier,p.getLocation()));p.sendMessage(tier.label()+" training: "+TrainingRules.objective(type,tier));
+  if(type.equals("gravity")){
+   if(!inGravity(p)){p.sendMessage("Visit the configured gravity chamber first.");return;}
+   if(!GravityRules.allowed(number,gravityMaximum())){p.sendMessage("That intensity is disabled by staff.");return;}
+   if(!p.isOnGround()||!gravityPosture(p)||d.stamina<tier.staminaPerSecond()){p.sendMessage("Stand on the ground with enough stamina before activating gravity.");return;}
+  }
+  trials.put(id,new Trial(type,tier,p.getLocation()));
+  if(type.equals("gravity")){gravityEffect(p,GravityRules.intensity(number));p.playSound(p.getLocation(),"minecraft:block.beacon.activate",.5f,.65f);}
+  p.sendMessage(tier.label()+" training: "+TrainingRules.objective(type,tier));
  }
  public String trainingStatus(Player p){
   Trial t=trials.get(p.getUniqueId());if(t==null)return "";
   int progress=switch(t.type){case "weights"->t.kills;case "flight"->(int)t.distance;default->t.ticks;};
-  return t.tier.label()+" "+t.type+" "+Math.min(progress,TrainingRules.goal(t.type,t.tier))+"/"+TrainingRules.goal(t.type,t.tier);
+  return (t.type.equals("gravity")?"Gravity "+GravityRules.intensity(t.tier.number()).g()+"g":t.tier.label()+" "+t.type)+" "+Math.min(progress,TrainingRules.goal(t.type,t.tier))+"/"+TrainingRules.goal(t.type,t.tier);
  }
- private void failTrial(Player p,String reason){if(trials.remove(p.getUniqueId())!=null)p.sendMessage("Training ended: "+reason);}
- private boolean inGravity(Player p){Location l=plugin.getConfig().getLocation("adventure.gravity");return l!=null&&l.getWorld()==p.getWorld()&&l.distanceSquared(p.getLocation())<=64;}
+ private boolean endTrial(Player p){Trial t=trials.remove(p.getUniqueId());if(t!=null&&t.type.equals("gravity"))gravityEffect(p,null);return t!=null;}
+ public void clearGravityPressure(Player p){gravityEffect(p,null);}
+ public void cancelGravity(Player p){if(gravityActive(p))failTrial(p,"combat state changed");}
+ public boolean gravityActive(Player p){Trial t=trials.get(p.getUniqueId());return t!=null&&t.type.equals("gravity");}
+ private void failTrial(Player p,String reason){if(endTrial(p))p.sendMessage("Training ended: "+reason);}
+ public int gravityMaximum(){return GravityRules.maximum(plugin.getConfig().getInt("adventure.gravity-maximum-tier",3));}
+ public boolean inGravity(Player p){Location l;try{l=plugin.getConfig().getLocation("adventure.gravity");}catch(IllegalArgumentException ex){return false;}return l!=null&&l.getWorld()==p.getWorld()&&GravityRules.inside(l.distanceSquared(p.getLocation()),plugin.getConfig().getInt("adventure.gravity-radius",8));}
+ private boolean gravityPosture(Player p){return !p.isFlying()&&!p.isGliding()&&!p.isInsideVehicle()&&!p.isInWater();}
+ private void gravityEffect(Player p,GravityRules.Intensity intensity){
+  gravityModifier(p,Attribute.MOVEMENT_SPEED,intensity==null?0:intensity.movement()-1);
+  gravityModifier(p,Attribute.JUMP_STRENGTH,intensity==null?0:intensity.jump()-1);
+ }
+ private void gravityModifier(Player p,Attribute attribute,double amount){
+  var value=p.getAttribute(attribute);if(value==null)return;
+  var old=value.getModifiers().stream().filter(mod->mod.getKey().equals(gravityPressure)).findFirst().orElse(null);
+  if(old!=null&&old.getAmount()==amount)return;
+  if(old!=null)value.removeModifier(old);
+  if(amount!=0)value.addTransientModifier(new AttributeModifier(gravityPressure,amount,AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+ }
+ @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void gravityFlight(PlayerToggleFlightEvent e){if(e.isFlying()&&gravityActive(e.getPlayer()))failTrial(e.getPlayer(),"flight interrupted gravity training");}
+ @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void gravityMode(PlayerGameModeChangeEvent e){if(gravityActive(e.getPlayer()))failTrial(e.getPlayer(),"game mode changed");}
+
  private void spawn(Player p,RpgRules.Stage s){UUID id=p.getUniqueId();if(encounters.containsKey(id)||encounters.size()>=12){p.sendMessage("An encounter is active or server encounter cap reached.");return;}Location at=null;for(int i=0;i<8;i++){double angle=i*Math.PI/4;Location candidate=p.getLocation().clone().add(Math.cos(angle)*4,0,Math.sin(angle)*4);if(candidate.getWorld().isChunkLoaded(candidate.getBlockX()>>4,candidate.getBlockZ()>>4)&&candidate.getWorld().getWorldBorder().isInside(candidate)&&candidate.getBlock().isPassable()&&candidate.clone().add(0,1,0).getBlock().isPassable()&&candidate.clone().subtract(0,1,0).getBlock().getType().isSolid()){at=candidate;break;}}if(at==null){p.sendMessage("Find a clear flat area.");return;}Zombie z=at.getWorld().spawn(at,Zombie.class);if(!z.isValid()){p.sendMessage("Boss spawn was blocked by the server.");return;}z.setPersistent(false);z.setRemoveWhenFarAway(true);z.setBaby(false);z.customName(Component.text(s.boss()));z.setCustomNameVisible(true);z.getPersistentDataContainer().set(ownerKey,PersistentDataType.STRING,id.toString());var hp=z.getAttribute(Attribute.MAX_HEALTH);if(hp!=null)hp.setBaseValue(s.health());z.setHealth(z.getMaxHealth());var attack=z.getAttribute(Attribute.ATTACK_DAMAGE);if(attack!=null)attack.setBaseValue(6+difficulty(s));var head=new ItemStack(Material.CARVED_PUMPKIN);var meta=head.getItemMeta();meta.setItemModel(new NamespacedKey(plugin,"boss_"+s.id()));head.setItemMeta(meta);z.getEquipment().setHelmet(head);z.getEquipment().setHelmetDropChance(0);var chest=new ItemStack(Material.LEATHER_CHESTPLATE);var cm=(LeatherArmorMeta)chest.getItemMeta();cm.setColor(Color.fromRGB(s.color()));chest.setItemMeta(cm);z.getEquipment().setChestplate(chest);z.getEquipment().setChestplateDropChance(0);z.setTarget(p);encounters.put(id,new Encounter(z.getUniqueId(),s.id(),seconds+300));p.sendMessage(s.boss()+" has arrived. Five minutes to defeat the boss!");}
  private int difficulty(RpgRules.Stage s){return Math.min(20,s.level()/2);}
  public UUID owner(Entity e){String id=e.getPersistentDataContainer().get(ownerKey,PersistentDataType.STRING);if(id==null)return null;try{return UUID.fromString(id);}catch(IllegalArgumentException ex){return null;}}
@@ -87,22 +114,22 @@ public final class RpgContent implements Listener {
   double step=p.getLocation().distance(t.last);t.last=p.getLocation().clone();boolean done=false;
   switch(t.type){
    case "meditation"->{if(!p.isSneaking()||p.getLocation().distanceSquared(t.origin)>1){failTrial(p,"stay still and sneak");continue;}done=t.ticks>=t.tier.seconds();}
-   case "gravity"->{if(!inGravity(p)||d.stamina<t.tier.staminaPerSecond()){failTrial(p,"left gravity room or exhausted stamina");continue;}d.stamina-=t.tier.staminaPerSecond();done=t.ticks>=t.tier.seconds();}
+   case "gravity"->{if(!inGravity(p)||!GravityRules.allowed(t.tier.number(),gravityMaximum())||!gravityPosture(p)||d.stamina<t.tier.staminaPerSecond()){failTrial(p,"left chamber, intensity disabled, invalid movement or exhausted stamina");continue;}d.stamina-=t.tier.staminaPerSecond();done=t.ticks>=t.tier.seconds();}
    case "weights"->{if(!is(p.getInventory().getItemInOffHand(),"training_weights")){failTrial(p,"weights removed");continue;}done=t.kills>=t.tier.kills();}
    case "flight"->{if(plugin.isKiFlying(p)&&step<=12)t.distance+=step;done=t.distance>=t.tier.distance();}
   }
   if(done){
-   trials.remove(id);var reward=TrainingRules.complete(d,t.type,t.tier,System.currentTimeMillis());
+   endTrial(p);var reward=TrainingRules.complete(d,t.type,t.tier,System.currentTimeMillis());
    if(reward!=null){plugin.refresh(p);p.sendMessage("§a"+t.tier.label()+" "+t.type+" completed! +"+reward.xp()+" XP, +"+reward.tp()+" TP"+(reward.attributeGained()?", +1 "+RpgRules.TRAINING.get(t.type):"")+". Milestones "+reward.milestones()+"/10.");}
   }
  }
  }
  private void end(UUID id){Encounter e=encounters.remove(id);if(e!=null){Entity entity=Bukkit.getEntity(e.entity);if(entity!=null)entity.remove();}}
- public void clear(Player p){UUID id=p.getUniqueId();end(id);trials.remove(id);radarNext.remove(id);aerialNext.remove(id);launchNext.remove(id);lastTarget.remove(id);targetUntil.remove(id);launcher.remove(id);}
+ public void clear(Player p){UUID id=p.getUniqueId();end(id);endTrial(p);clearGravityPressure(p);radarNext.remove(id);aerialNext.remove(id);launchNext.remove(id);lastTarget.remove(id);targetUntil.remove(id);launcher.remove(id);}
  @EventHandler public void quit(PlayerQuitEvent e){clear(e.getPlayer());}
  @EventHandler public void playerDeath(PlayerDeathEvent e){clear(e.getEntity());}
  @EventHandler public void world(PlayerChangedWorldEvent e){clear(e.getPlayer());}
- @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void teleport(PlayerTeleportEvent e){UUID id=e.getPlayer().getUniqueId();trials.remove(id);launcher.remove(id);lastTarget.remove(id);targetUntil.remove(id);plugin.clearGroundSlams(id);}
+ @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void teleport(PlayerTeleportEvent e){UUID id=e.getPlayer().getUniqueId();endTrial(e.getPlayer());launcher.remove(id);lastTarget.remove(id);targetUntil.remove(id);plugin.clearGroundSlams(id);}
  @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void entityTeleport(EntityTeleportEvent e){if(!(e.getEntity() instanceof Player))plugin.clearGroundSlams(e.getEntity().getUniqueId());}
- public void shutdown(){for(UUID id:new ArrayList<>(encounters.keySet()))end(id);trials.clear();}
+ public void shutdown(){for(UUID id:new ArrayList<>(encounters.keySet()))end(id);for(Player p:Bukkit.getOnlinePlayers())clearGravityPressure(p);trials.clear();}
 }
