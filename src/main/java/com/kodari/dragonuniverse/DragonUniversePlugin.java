@@ -82,7 +82,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         for (Player player : Bukkit.getOnlinePlayers()) {
             attributes.apply(player, profile(player));
             offerPack(player);
-            lives.reconcile(player);ensureSurname(player);if(!lives.eliminated(player))guide.ensure(player);
+            lives.reconcile(player);menu.upgrade(player);ensureSurname(player);if(!lives.eliminated(player))guide.ensure(player);
         }
         refreshPdWarning(false);
         getServer().getScheduler().runTaskTimer(this,this::tick,20,20);
@@ -135,7 +135,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     public void shenron(Location loc){models.shenron(loc);}
     public Fusions fusions(){return fusions;}
     public Adventures adventures(){return adventures;}
-    public void prepareFusion(Player p){RacialSkills.cancel(profile(p));stopFlight(p);charging.remove(p.getUniqueId());abilities.clear(p.getUniqueId());}
+    public void prepareFusion(Player p){cancelTechniqueCharge(p);RacialSkills.cancel(profile(p));stopFlight(p);charging.remove(p.getUniqueId());abilities.clear(p.getUniqueId());}
     public void applyMovement(Player p,Profile source){attributes.movement(p,source);}
     public void applyAttributes(Player p){attributes.apply(p,profile(p));}
     public Profile profile(Player p){return store.get(p.getUniqueId());}
@@ -146,7 +146,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         if (request != null) p.removeResourcePack(request.id());
     }}
     private void stopFlight(Player p){if(flying.remove(p.getUniqueId())&&p.getGameMode()!=GameMode.CREATIVE&&p.getGameMode()!=GameMode.SPECTATOR){p.setFlying(false);p.setAllowFlight(false);}}
-    public void base(Player player){var p=profile(player);RacialSkills.cancel(p);p.form="base";p.kaioken=0;p.forcedGreatApe=false;attributes.form(player,p);skins.restore(player);auras.clear(player.getUniqueId());abilities.cancelCharge(player.getUniqueId());}
+    public void base(Player player){var p=profile(player);RacialSkills.cancel(p);p.form="base";p.kaioken=0;p.forcedGreatApe=false;attributes.form(player,p);skins.restore(player);auras.clear(player.getUniqueId());cancelTechniqueCharge(player);}
     public void giveGuide(Player p){guide.ensure(p);}
     public void startGravityTraining(Player p,String[] args){rpg.specialTraining(p,args);}
     public String trainingStatus(Player p){return rpg.trainingStatus(p);}
@@ -167,10 +167,10 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         if(p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||Kaioken.tier(tier)==null||!Kaioken.compatible(p.form))return false;
         if(!force&&(!Kaioken.canStart(p,tier)||player.getHealth()<=Math.max(2,player.getMaxHealth()*.15)||p.kaioken==tier))return false;
         RacialSkills.cancel(p);boolean wasOff=p.kaioken==0;p.kaioken=tier;if(!force)p.spendKi(20);else {p.ki=p.maxKi();p.stamina=p.maxStamina();p.strain=0;}
-        charging.remove(player.getUniqueId());abilities.cancelCharge(player.getUniqueId());auras.begin(player,"kaioken x"+tier);if(wasOff&&p.form.equals("base"))skins.apply(player,"kaioken");return true;
+        charging.remove(player.getUniqueId());cancelTechniqueCharge(player);auras.begin(player,"kaioken x"+tier);if(wasOff&&p.form.equals("base"))skins.apply(player,"kaioken");return true;
     }
-    private void stopKaioken(Player player){var p=profile(player);if(p.kaioken==0)return;p.kaioken=0;abilities.cancelCharge(player.getUniqueId());if(p.form.equals("base")){skins.restore(player);auras.clear(player.getUniqueId());}player.sendMessage("Kaioken ended. Body strain: "+p.strain+"%");saveProfile(player);}
-    public boolean transform(Player player,String form,boolean force){if(lives.eliminated(player)||fusions.active(player))return false;var p=profile(player);if(form.equals("kaioken"))return setKaioken(player,1,force);if(form.equals("base")){base(player);saveProfile(player);return true;}if(p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||!Forms.ALL.containsKey(form))return false;if(!force&&(!Forms.unlock(p,form)||!p.hasKi(20)||p.form.equals(form)))return false;if(form.equals("great_ape")&&!force&&(!apeNight(player)||!apeSpace(player))){player.sendMessage("Great Ape requires an Overworld full-moon night and enough open space.");return false;}if(!Kaioken.compatible(form)&&p.kaioken>0){if(!force){player.sendMessage("Disable Kaioken before entering Ultra Instinct: /kaioken off");return false;}stopKaioken(player);}UUID id=player.getUniqueId();abilities.cancelCharge(id);charging.remove(id);if(!force)p.spendKi(20);else p.ki=p.maxKi();RacialSkills.cancel(p);p.form=form;p.forcedGreatApe=force&&form.equals("great_ape");attributes.form(player,p);auras.begin(player,form);skins.apply(player,Kaioken.skin(p));return true;}
+    private void stopKaioken(Player player){var p=profile(player);if(p.kaioken==0)return;p.kaioken=0;cancelTechniqueCharge(player);if(p.form.equals("base")){skins.restore(player);auras.clear(player.getUniqueId());}player.sendMessage("Kaioken ended. Body strain: "+p.strain+"%");saveProfile(player);}
+    public boolean transform(Player player,String form,boolean force){if(lives.eliminated(player)||fusions.active(player))return false;var p=profile(player);if(form.equals("kaioken"))return setKaioken(player,1,force);if(form.equals("base")){base(player);saveProfile(player);return true;}if(p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||!Forms.ALL.containsKey(form))return false;if(!force&&(!Forms.unlock(p,form)||!p.hasKi(20)||p.form.equals(form)))return false;if(form.equals("great_ape")&&!force&&(!apeNight(player)||!apeSpace(player))){player.sendMessage("Great Ape requires an Overworld full-moon night and enough open space.");return false;}if(!Kaioken.compatible(form)&&p.kaioken>0){if(!force){player.sendMessage("Disable Kaioken before entering Ultra Instinct: /kaioken off");return false;}stopKaioken(player);}UUID id=player.getUniqueId();cancelTechniqueCharge(player);charging.remove(id);if(!force)p.spendKi(20);else p.ki=p.maxKi();RacialSkills.cancel(p);p.form=form;p.forcedGreatApe=force&&form.equals("great_ape");attributes.form(player,p);auras.begin(player,form);skins.apply(player,Kaioken.skin(p));return true;}
     public void spendStat(Player player,Profile.Stat stat,int count){if(fusions.active(player))return;var p=profile(player);if(p.race==null)return;int n=p.spend(stat,count);if(n==0){player.sendMessage("No points or stat capped.");return;}attributes.apply(player,p);saveProfile(player);player.sendMessage("+"+n+" "+stat+" | "+Stats.benefit(p,stat));}
     private boolean apeNight(Player p){World w=p.getWorld();return w.getEnvironment()==World.Environment.NORMAL&&Forms.lunarNight(w.getFullTime(),w.getTime());}
     private boolean apeSpace(Player p){
@@ -283,9 +283,10 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         player.getWorld().spawnParticle(Particle.END_ROD,player.getLocation().add(0,1,0),12,.35,.5,.35,.02);
     }
     public boolean isChargeable(String id){return abilities.isChargeable(id);}
+    public boolean holdsTechnique(Player p,String id){return menu.holds(p,id);}
     public boolean beginTechniqueCharge(Player player,String id){if(lives.eliminated(player)||fusions.legs(player))return false;charging.remove(player.getUniqueId());return abilities.beginHeld(player,id);}
     public void releaseTechniqueCharge(Player player,String id,int ticks){abilities.releaseHeld(player,id,ticks);}
-    public void cancelTechniqueCharge(Player p){abilities.cancelCharge(p.getUniqueId());if(p.hasActiveItem()&&p.getActiveItem().hasItemMeta()&&p.getActiveItem().getItemMeta().getPersistentDataContainer().has(new NamespacedKey(this,"technique_focus"),org.bukkit.persistence.PersistentDataType.STRING))p.clearActiveItem();}
+    public void cancelTechniqueCharge(Player p){abilities.cancelCharge(p.getUniqueId());if(menu.activeFocus(p))p.clearActiveItem();}
     public void cast(Player player,String a){if(lives.eliminated(player))return;if(fusions.legs(player))return;if(!TechniqueMenu.IDS.contains(a)){player.sendMessage("Use /techniques to select a technique.");return;}charging.remove(player.getUniqueId());abilities.activate(player,a);}
     public void energyDamage(Player attacker,LivingEntity target,String technique,double power){
         UUID id=attacker.getUniqueId();casting.put(id,technique);try{target.damage(power,attacker);}finally{casting.remove(id);}

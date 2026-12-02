@@ -122,12 +122,12 @@ public final class TransformationSkins {
             return;
         }
 
-        PlayerProfile profile = player.getPlayerProfile().clone();
-        originals.computeIfAbsent(id, ignored -> profile.getProperties().stream()
-                .filter(property -> property.getName().equals("textures")).toList());
-        profile.removeProperty("textures");
-        profile.setProperty(result.texture());
         try {
+            PlayerProfile profile = player.getPlayerProfile().clone();
+            originals.computeIfAbsent(id, ignored -> profile.getProperties().stream()
+                    .filter(property -> property.getName().equals("textures")).toList());
+            profile.removeProperty("textures");
+            profile.setProperty(result.texture());
             String backend="PAPER";
             if(SkinBridge.available()){
                 try{SkinBridge.apply(player,result.texture());backend="SKINSRESTORER";}catch(ReflectiveOperationException|RuntimeException ex){plugin.getLogger().warning("SkinsRestorer refresh failed: "+ex);player.setPlayerProfile(profile);backend="PAPER_FALLBACK";}

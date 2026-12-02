@@ -58,14 +58,14 @@ public final class Abilities {
     public void cancelCharge(UUID id){charges.remove(id);effects.clearCharge(id);}
     public boolean isChargeable(String id){var s=spec(id);return s!=null&&s.charge>0&&!id.equals("healing")&&!id.equals("energybarrier");}
     public boolean beginHeld(Player player,String id){
-        UUID owner=player.getUniqueId();if(charges.containsKey(owner))return false;
-        activate(player,id,true);return charges.containsKey(owner);
+        UUID owner=player.getUniqueId();if(charges.containsKey(owner)||!isChargeable(id))return false;
+        activate(player,id,true);Charge c=charges.get(owner);return c!=null&&c.held;
     }
     public void releaseHeld(Player player,String id,int ticks){
         UUID owner=player.getUniqueId();Charge c=charges.get(owner);
         if(c==null||!c.held||!c.spec.id.equals(id))return;
         cancelCharge(owner);
-        if(player.isDead()||player.getGameMode()==GameMode.SPECTATOR||plugin.lives().eliminated(player)||plugin.fusions().legs(player)||player.getInventory().getHeldItemSlot()!=c.slot)return;
+        if(!player.isOnline()||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||plugin.lives().eliminated(player)||plugin.fusions().legs(player)||player.getInventory().getHeldItemSlot()!=c.slot||!plugin.holdsTechnique(player,id))return;
         if(player.getWorld().getUID().equals(c.world)&&ticks>=1)launch(player,c.spec,CombatMath.chargeMultiplier((int)Math.min(ticks,tick-c.start),c.spec.charge));
     }
     public void activate(Player player,String id){activate(player,id,false);}
@@ -183,8 +183,8 @@ public final class Abilities {
         if(charges.isEmpty()&&shots.isEmpty())return;
         for(var entry:new ArrayList<>(charges.entrySet())){
             Player p=Bukkit.getPlayer(entry.getKey());Charge c=entry.getValue();
-            if(p==null||!p.isOnline()||p.isDead()||!p.getWorld().getUID().equals(c.world)||p.getGameMode()==GameMode.SPECTATOR||plugin.fusions().legs(p)){cancelCharge(entry.getKey());continue;}
-            if(c.held){if(p.getInventory().getHeldItemSlot()!=c.slot||!p.hasActiveItem()&&tick-c.start>2||tick-c.start>=600){cancelCharge(entry.getKey());if(p.hasActiveItem())p.clearActiveItem();continue;}}else if(tick-c.start>=c.spec.charge+40){cancelCharge(entry.getKey());release(p,c);continue;}
+            if(p==null||!p.isOnline()||p.isDead()||!p.getWorld().getUID().equals(c.world)||p.getGameMode()==GameMode.SPECTATOR||plugin.lives().eliminated(p)||plugin.fusions().legs(p)){cancelCharge(entry.getKey());continue;}
+            if(c.held){if(p.getInventory().getHeldItemSlot()!=c.slot||!plugin.holdsTechnique(p,c.spec.id)||!p.hasActiveItem()&&tick-c.start>2||tick-c.start>=600){plugin.cancelTechniqueCharge(p);continue;}}else if(tick-c.start>=c.spec.charge+40){cancelCharge(entry.getKey());release(p,c);continue;}
             effects.charge(p,c.spec.id,c.spec.color,EnergyVisualMath.progress(tick-c.start,c.spec.charge));
         }
         if(shots.isEmpty())return;
