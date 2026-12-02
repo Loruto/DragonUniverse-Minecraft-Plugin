@@ -6,7 +6,7 @@ public final class Kaioken {
  public record Tier(int mastery,double multiplier,double ki,double stamina,int strain,double health){}
  public static Tier tier(int n){return switch(n){case 1->new Tier(0,1.30,2.5,4,2,.5);case 2->new Tier(20,1.45,4,6,3,.8);case 3->new Tier(40,1.60,6,9,5,1.2);case 10->new Tier(75,1.90,10,15,9,2);case 20->new Tier(100,2.20,16,24,16,3);default->null;};}
  public static boolean unlocked(Profile p,int n){var t=tier(n);return t!=null&&Forms.unlock(p,"kaioken")&&p.mastery.getOrDefault("kaioken",0)>=t.mastery();}
- public static boolean compatible(String form){return !form.equals("ultra_instinct");}
+ public static boolean compatible(String form){return !Forms.instinct(form);}
  public static double multiplier(Profile p){var t=tier(p.kaioken);return t==null?1:t.multiplier();}
  private static double mitigation(Profile p){return 1-.25*p.mastery.getOrDefault("kaioken",0)/100.0-.15*Stats.effective(p.stat(Profile.Stat.ENDURANCE))/57.0;}
  public static double kiDrain(Profile p){var t=tier(p.kaioken);return t==null||p.infiniteKi()?0:t.ki()*Stats.kiEfficiency(p);}

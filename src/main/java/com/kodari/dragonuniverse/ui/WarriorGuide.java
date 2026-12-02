@@ -32,7 +32,8 @@ public final class WarriorGuide {
         new Chapter("TRANSFORMATIONS", "Use /transform to see unlock requirements and select a form. Train through hostile combat.\n\nSaiyans progress from SSJ to SSJ2 and SSJ3. Other races have their own forms. /transform base ends a form."),
         new Chapter("ADVANCED RACIAL FORMS", "Master your first racial form, earn racial ranks and gain levels. Humans unlock Beast, Namekians Orange, Majins Pure Majin, Androids Super Android, and Frieza race Golden then Black. See /transform for requirements."),
         new Chapter("SAIYAN PATHS", "At 100% SSJ3 mastery choose SSJ4 OR Super Saiyan God and later Blue. The choice is permanent.\n\n/transform opens the form menu. Review the confirmation before choosing."),
-        new Chapter("KAIOKEN & INSTINCT", "Kaioken is independent and can stack with compatible forms. It strains your body. /kaioken list shows tiers.\n\nUltra Instinct is independent and cannot stack. Train perfect guards in unboosted base."),
+        new Chapter("SAIYAN SPECIAL FORMS", "Great Ape requires rank 2, level 12, 60% base mastery, open space and a full-moon night. Legendary Super Saiyan and Ultra Ego require rank 3 and mastered SSJ2 or SSJ3. Neither changes your permanent path."),
+        new Chapter("KAIOKEN & INSTINCT", "Kaioken is independent and can stack with compatible forms. It strains your body. /kaioken list shows tiers.\n\nUltra Instinct Sign and full Ultra Instinct are independent and cannot stack. Train perfect guards in unboosted base."),
         new Chapter("STORY & BOSSES", "Use /campaign to check the current chapter, level and enemy objectives. /campaign fight starts its boss once ready.\n\nUse /campaign abandon if you need to leave the encounter."),
         new Chapter("DRAGON BALLS", "Hostile mobs can drop Dragon Balls. Collect all seven different stars.\n/dragonball checks missing stars.\n/dragonball wish potential, restore or training grants the corresponding wish."),
         new Chapter("FUSION", "Stand close to a partner in base form. Use /du > Fusion to invite them. Both must consent. Dance and Potara share a body; roles are randomized. Potara requires earrings. /fusion leave ends fusion."),
@@ -48,7 +49,7 @@ public final class WarriorGuide {
         meta.author(Component.text("DragonUniverse"));
         meta.pages(CHAPTERS.stream().map(c -> (Component) Component.text(c.heading(), NamedTextColor.DARK_RED)
                 .append(Component.text("\n\n" + c.body(), NamedTextColor.BLACK))).toList());
-        meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 4);
+        meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 5);
         book.setItemMeta(meta);
         return book;
     }
@@ -67,7 +68,7 @@ public final class WarriorGuide {
             if(!isGuide(item))continue;
             found=true;
             Byte version=item.getItemMeta().getPersistentDataContainer().get(key,PersistentDataType.BYTE);
-            if(version==null||version<4){ItemStack updated=book();updated.setAmount(item.getAmount());inventory.setItem(slot,updated);}
+            if(version==null||version<5){ItemStack updated=book();updated.setAmount(item.getAmount());inventory.setItem(slot,updated);}
         }
         if(found)return;
         if (player.getInventory().firstEmpty() < 0) {
