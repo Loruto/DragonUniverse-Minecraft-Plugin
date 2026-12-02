@@ -127,6 +127,8 @@ terrain:
 adventure:
   random-bosses: true
   planets: {}
+  gravity-radius: 8
+  gravity-maximum-tier: 3 # 1=2g, 2=5g, 3=10g
 
 fusion:
   enabled: true

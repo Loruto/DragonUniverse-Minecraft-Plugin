@@ -86,7 +86,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         for (Player player : Bukkit.getOnlinePlayers()) {
             attributes.apply(player, profile(player));
             offerPack(player);
-            lives.reconcile(player);menu.upgrade(player);ensureSurname(player);if(!lives.eliminated(player))guide.ensure(player);
+            rpg.clearGravityPressure(player);lives.reconcile(player);menu.upgrade(player);ensureSurname(player);if(!lives.eliminated(player))guide.ensure(player);
         }
         refreshPdWarning(false);
         getServer().getScheduler().runTaskTimer(this,this::tick,20,20);
@@ -139,7 +139,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     public void shenron(Location loc){models.shenron(loc);}
     public Fusions fusions(){return fusions;}
     public Adventures adventures(){return adventures;}
-    public void prepareFusion(Player p){cancelTechniqueCharge(p);RacialSkills.cancel(profile(p));stopFlight(p);charging.remove(p.getUniqueId());abilities.clear(p.getUniqueId());}
+    public void prepareFusion(Player p){rpg.cancelGravity(p);cancelTechniqueCharge(p);RacialSkills.cancel(profile(p));stopFlight(p);charging.remove(p.getUniqueId());abilities.clear(p.getUniqueId());}
     public void applyMovement(Player p,Profile source){attributes.movement(p,source);}
     public void applyAttributes(Player p){attributes.apply(p,profile(p));}
     public Profile profile(Player p){return store.get(p.getUniqueId());}
@@ -154,6 +154,8 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     public void giveGuide(Player p){guide.ensure(p);}
     public void startGravityTraining(Player p,String[] args){rpg.specialTraining(p,args);}
     public String trainingStatus(Player p){return rpg.trainingStatus(p);}
+    public int gravityMaximum(){return rpg.gravityMaximum();}
+    public boolean inGravity(Player p){return rpg.inGravity(p);}
     public void resetCharacterSession(Player p){UUID id=p.getUniqueId();rpg.clear(p);adventures.clearCharacter(p);warriorMenu.clear(p);models.clear(p);prepareFusion(p);base(p);dash.remove(id);guardStart.remove(id);vanish.remove(id);lastAttack.remove(id);combo.remove(id);casting.remove(id);trainingHit.remove(id);instinctHit.remove(id);}
     private void ensureSurname(Player p){if(!lives.eliminated(p)&&Surnames.ensure(profile(p),java.util.concurrent.ThreadLocalRandom.current()))saveProfile(p);}
     public void refresh(Player player){var p=profile(player);p.ki=p.infiniteKi()?p.maxKi():Math.min(p.ki,p.maxKi());p.stamina=Math.min(p.stamina,p.maxStamina());attributes.apply(player,p);saveProfile(player);}
@@ -174,7 +176,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         charging.remove(player.getUniqueId());cancelTechniqueCharge(player);auras.begin(player,"kaioken x"+tier);if(wasOff&&p.form.equals("base"))skins.apply(player,"kaioken");return true;
     }
     private void stopKaioken(Player player){var p=profile(player);if(p.kaioken==0)return;p.kaioken=0;cancelTechniqueCharge(player);if(p.form.equals("base")){skins.restore(player);auras.clear(player.getUniqueId());}player.sendMessage("Kaioken ended. Body strain: "+p.strain+"%");saveProfile(player);}
-    public boolean transform(Player player,String form,boolean force){if(lives.eliminated(player)||fusions.active(player))return false;var p=profile(player);if(form.equals("kaioken"))return setKaioken(player,1,force);if(form.equals("base")){base(player);saveProfile(player);return true;}if(p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||!Forms.ALL.containsKey(form))return false;if(!force&&(!Forms.unlock(p,form)||!p.hasKi(20)||p.form.equals(form)))return false;if(form.equals("great_ape")&&!force&&(!apeNight(player)||!apeSpace(player))){player.sendMessage("Great Ape requires an Overworld full-moon night and enough open space.");return false;}if(!Kaioken.compatible(form)&&p.kaioken>0){if(!force){player.sendMessage("Disable Kaioken before entering Ultra Instinct: /kaioken off");return false;}stopKaioken(player);}UUID id=player.getUniqueId();cancelTechniqueCharge(player);charging.remove(id);if(!force)p.spendKi(20);else p.ki=p.maxKi();RacialSkills.cancel(p);p.form=form;p.forcedGreatApe=force&&form.equals("great_ape");attributes.form(player,p);auras.begin(player,form);skins.apply(player,Kaioken.skin(p));return true;}
+    public boolean transform(Player player,String form,boolean force){if(lives.eliminated(player)||fusions.active(player))return false;var p=profile(player);if(form.equals("kaioken"))return setKaioken(player,1,force);if(form.equals("base")){base(player);saveProfile(player);return true;}if(p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||!Forms.ALL.containsKey(form))return false;if(!force&&(!Forms.unlock(p,form)||!p.hasKi(20)||p.form.equals(form)))return false;if(form.equals("great_ape")&&!force&&(!apeNight(player)||!apeSpace(player))){player.sendMessage("Great Ape requires an Overworld full-moon night and enough open space.");return false;}if(!Kaioken.compatible(form)&&p.kaioken>0){if(!force){player.sendMessage("Disable Kaioken before entering Ultra Instinct: /kaioken off");return false;}stopKaioken(player);}UUID id=player.getUniqueId();rpg.cancelGravity(player);cancelTechniqueCharge(player);charging.remove(id);if(!force)p.spendKi(20);else p.ki=p.maxKi();RacialSkills.cancel(p);p.form=form;p.forcedGreatApe=force&&form.equals("great_ape");attributes.form(player,p);auras.begin(player,form);skins.apply(player,Kaioken.skin(p));return true;}
     public void spendStat(Player player,Profile.Stat stat,int count){if(fusions.active(player))return;var p=profile(player);if(p.race==null)return;int n=p.spend(stat,count);if(n==0){player.sendMessage("No points or stat capped.");return;}attributes.apply(player,p);saveProfile(player);player.sendMessage("+"+n+" "+stat+" | "+Stats.benefit(p,stat));}
     private boolean apeNight(Player p){World w=p.getWorld();return w.getEnvironment()==World.Environment.NORMAL&&Forms.lunarNight(w.getFullTime(),w.getTime());}
     private boolean apeSpace(Player p){
@@ -244,7 +246,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     @EventHandler public void death(PlayerDeathEvent e){var p=e.getEntity();models.clear(p);base(p);charging.remove(p.getUniqueId());stopFlight(p);combo.remove(p.getUniqueId());abilities.clear(p.getUniqueId());auras.clear(p.getUniqueId());}
     @EventHandler public void sneak(PlayerToggleSneakEvent e){if(e.isSneaking())guardStart.put(e.getPlayer().getUniqueId(),System.currentTimeMillis());else guardStart.remove(e.getPlayer().getUniqueId());}
     @EventHandler public void respawn(PlayerRespawnEvent e){getServer().getScheduler().runTask(this,()->{if(e.getPlayer().isOnline()){lives.reconcile(e.getPlayer());attributes.apply(e.getPlayer(),profile(e.getPlayer()));menu.upgrade(e.getPlayer());if(!lives.eliminated(e.getPlayer()))guide.ensure(e.getPlayer());}});}
-    @EventHandler public void join(PlayerJoinEvent e){lives.reconcile(e.getPlayer());attributes.apply(e.getPlayer(),profile(e.getPlayer()));if(profile(e.getPlayer()).race==null || profile(e.getPlayer()).characterName.isBlank())e.getPlayer().sendMessage("§6DragonUniverse §7» §fType /createcharacter to create your character.");offerPack(e.getPlayer());menu.upgrade(e.getPlayer());ensureSurname(e.getPlayer());if(!lives.eliminated(e.getPlayer()))guide.ensure(e.getPlayer());}
+    @EventHandler public void join(PlayerJoinEvent e){rpg.clearGravityPressure(e.getPlayer());lives.reconcile(e.getPlayer());attributes.apply(e.getPlayer(),profile(e.getPlayer()));if(profile(e.getPlayer()).race==null || profile(e.getPlayer()).characterName.isBlank())e.getPlayer().sendMessage("§6DragonUniverse §7» §fType /createcharacter to create your character.");offerPack(e.getPlayer());menu.upgrade(e.getPlayer());ensureSurname(e.getPlayer());if(!lives.eliminated(e.getPlayer()))guide.ensure(e.getPlayer());}
     @EventHandler public void kill(EntityDeathEvent e){Player killer=e.getEntity().getKiller();if(isCampaignBoss(e.getEntity())||killer==null||killer.getGameMode()!=GameMode.SURVIVAL||!(e.getEntity() instanceof Monster))return;if(fusions.active(killer)){fusions.reward(killer);return;}var p=profile(killer);if(p.race!=null){int old=p.level();p.reward(25);if(p.level()>old)killer.sendMessage("Level "+p.level()+"! +"+(3*(p.level()-old))+" attribute points.");trainActive(killer,5);}}
     @EventHandler(ignoreCancelled=true,priority=EventPriority.HIGH) public void combat(EntityDamageByEntityEvent e){
         long now=System.currentTimeMillis();
