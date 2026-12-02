@@ -86,7 +86,8 @@ public final class ModelDisplays {
   for(Player p:Bukkit.getOnlinePlayers()){
    if(!plugin.getConfig().getBoolean("visual.cosmetics",true)||p.isDead()||p.getGameMode()==GameMode.SPECTATOR||plugin.fusions().legs(p)){clear(p);continue;}
    var profile=plugin.profile(p);Set<String> wanted=new HashSet<>();
-   String hair=switch(profile.form){case "super_saiyan","super_saiyan_2","legendary_super_saiyan"->"golden_hair";case "super_saiyan_3"->"long_hair";case "super_saiyan_4"->"primal_hair";case "super_saiyan_god"->"red_hair";case "super_saiyan_blue"->"blue_hair";case "ultra_instinct","beast"->"silver_hair";default->"";};if(!hair.isEmpty())wanted.add(hair);
+   String legacy=FormCosmetics.head(profile.form,false),advanced=FormCosmetics.head(profile.form,true);
+   if(!legacy.isEmpty())wanted.add(legacy);if(!advanced.isEmpty())wanted.add(advanced);
    if(plugin.adventures().wearsScouter(p))wanted.add("scouter");if(plugin.fusions().label(p).startsWith("POTARA"))wanted.add("potara_worn");
    if(wanted.isEmpty()){clear(p);continue;}
    UUID ownerId = p.getUniqueId();
@@ -95,30 +96,44 @@ public final class ModelDisplays {
    // An owner with no interested viewers does not need any display entities.
    if (parts == null && !scan) continue;
    if (parts != null) {
-    parts.entrySet().removeIf(e -> {
+    boolean removed=parts.entrySet().removeIf(e -> {
      if (!wanted.contains(e.getKey()) || !e.getValue().isValid() || e.getValue().getWorld() != p.getWorld()) {
       remove(e.getValue());
       return true;
      }
      return false;
     });
-    scan |= !parts.keySet().containsAll(wanted);
+    scan |= removed;
    }
-   Location head = p.getEyeLocation().subtract(0, .12, 0);
+   float scale=FormCosmetics.scale(profile.form);
+   Location head = p.getEyeLocation().subtract(0, .12*com.kodari.dragonuniverse.form.Forms.size(profile.form), 0);
+   if(!p.getWorld().isChunkLoaded(head.getBlockX()>>4,head.getBlockZ()>>4)){clear(p);continue;}
    Set<UUID> viewers = scan ? eligibleViewers(plugin, head, p) : null;
    if (viewers != null && viewers.isEmpty()) {
     clear(p);
     continue;
    }
-   if (parts == null) parts = cosmetics.computeIfAbsent(ownerId, k -> new HashMap<>());
-   for (String model : wanted) {
-    ItemDisplay display = parts.computeIfAbsent(model, k -> create(head, k, .52f));
+   Set<UUID> modernViewers=null,legacyViewers=null;
+   if(viewers!=null&&!legacy.equals(advanced)){
+    modernViewers=new HashSet<>();legacyViewers=new HashSet<>();
+    for(UUID id:viewers){Player viewer=Bukkit.getPlayer(id);if(viewer!=null&&plugin.hasAdvancedCosmeticPack(viewer))modernViewers.add(id);else legacyViewers.add(id);}
+   }
+   if(parts==null)parts=cosmetics.computeIfAbsent(ownerId,k->new HashMap<>());
+   for(String model:wanted){
+    Set<UUID> audience=viewers;
+    if(modernViewers!=null){if(model.equals(advanced))audience=modernViewers;else if(model.equals(legacy))audience=legacyViewers;}
+    if(audience!=null&&audience.isEmpty()){ItemDisplay unused=parts.remove(model);if(unused!=null)remove(unused);continue;}
+    ItemDisplay display=parts.get(model);
+    if(display==null){if(audience==null)continue;display=create(head,model,scale);parts.put(model,display);}
+    if(Math.abs(display.getTransformation().getScale().x()-scale)>.001f)
+     display.setTransformation(new Transformation(new Vector3f(),new Quaternionf(),new Vector3f(scale),new Quaternionf()));
     Location current = display.getLocation();
     if (current.distanceSquared(head) > .0004
         || angleDistance(current.getYaw(), head.getYaw()) > 2
         || angleDistance(current.getPitch(), head.getPitch()) > 2) display.teleport(head);
-    if (viewers != null) visibility(display, viewers);
+    if(audience!=null)visibility(display,audience);
    }
+   if(parts.isEmpty())cosmetics.remove(ownerId);
   }
   for(var it=scenes.iterator();it.hasNext();){Scene s=it.next();int t=++s.age[0];World w=s.origin.getWorld();if(t>50||!w.isChunkLoaded(s.origin.getBlockX()>>4,s.origin.getBlockZ()>>4)){s.parts.forEach(this::remove);it.remove();continue;}
    for(int i=0;i<s.parts.size();i++){ItemDisplay d=s.parts.get(i);if(!d.isValid())continue;Location a=point(s.origin,t*2,i),b=point(s.origin,t*2,i+1);a.setDirection(a.toVector().subtract(b.toVector()));d.teleport(a);if(!visible.containsKey(d.getUniqueId())||frame%3==0)visibility(d,(Player)null);}

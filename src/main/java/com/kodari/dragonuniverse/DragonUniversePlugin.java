@@ -86,16 +86,22 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         getServer().getScheduler().runTaskTimer(this,this::periodicSave,20,20);
     }
     private static final String MENU_PACK_SHA1 = "3ffc02ead724877e8272ea9ecba6ba3eb9a5626a";
-    /** Menu artwork requires acknowledgement of the exact newly offered archive. */
+    private static final String ADVANCED_PACK_SHA1 = "ee970d187a228a3d8b0fb2fdab86760eadf00af9";
+    public boolean hasAdvancedCosmeticPack(Player player) {
+        HostedPackRequest request=packRequests.get(player.getUniqueId());
+        return getConfig().getBoolean("visual.advanced-cosmetics-manual",false)
+            ||(request!=null&&request.loadedHash(ADVANCED_PACK_SHA1));
+    }
+    /** Both the Beta 13 archive and its additive successor support menu artwork. */
     public boolean hasMenuPack(Player player) {
         HostedPackRequest request = packRequests.get(player.getUniqueId());
-        return getConfig().getBoolean("visual.menu-icons-manual", false)
+        return hasAdvancedCosmeticPack(player) || getConfig().getBoolean("visual.menu-icons-manual", false)
             || (request != null && request.loadedHash(MENU_PACK_SHA1));
     }
 
     public boolean hasPack(Player player) {
         HostedPackRequest request = packRequests.get(player.getUniqueId());
-        return (request != null && request.loaded()) || getConfig().getBoolean("resource-pack.manual-installed", false);
+        return hasAdvancedCosmeticPack(player) || (request != null && request.loaded()) || getConfig().getBoolean("resource-pack.manual-installed", false);
     }
 
     public String packStatusDescription(Player player) {
