@@ -1,5 +1,5 @@
 name: DragonUniverse
-version: '2.0.0-beta.16-26.3'
+version: '2.0.0-beta.17-26.3'
 main: com.kodari.dragonuniverse.DragonUniversePlugin
 api-version: '26.3'
 commands:
@@ -66,6 +66,7 @@ commands:
     description: Story campaign objectives and boss battles
   specialtrain:
     description: Specialized training challenges
+    usage: /specialtrain <meditation|gravity|weights|flight|cancel> [1|2|3]
   power:
     description: Suppress or release Ki
   aerial:
