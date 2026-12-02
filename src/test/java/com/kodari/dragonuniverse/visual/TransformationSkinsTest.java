@@ -98,7 +98,7 @@ public class TransformationSkinsTest {
         completions.removeFirst().run();
         completions.removeFirst().run();
         verify(player, times(1)).setPlayerProfile(working);
-        assertEquals("PROFILE_SET super_saiyan_blue (Blue)", skins.status(player));
+        assertEquals("PAPER PROFILE_SET super_saiyan_blue (Blue)", skins.status(player));
         skins.restore(player);
         var properties = org.mockito.ArgumentCaptor.forClass(ProfileProperty.class);
         verify(working, times(2)).setProperty(properties.capture());
@@ -122,7 +122,7 @@ public class TransformationSkinsTest {
 
         workers.remove().run();
         completions.remove().run();
-        assertEquals("PROFILE_SET super_saiyan_blue (Blue)", skins.status(player));
+        assertEquals("PAPER PROFILE_SET super_saiyan_blue (Blue)", skins.status(player));
         verify(player, times(3)).setPlayerProfile(working);
     }
 
@@ -136,7 +136,7 @@ public class TransformationSkinsTest {
 
         select("super_saiyan");
         assertTrue(workers.isEmpty());
-        assertEquals("PROFILE_SET super_saiyan (Gold)", skins.status(player));
+        assertEquals("PAPER PROFILE_SET super_saiyan (Gold)", skins.status(player));
         var properties = org.mockito.ArgumentCaptor.forClass(ProfileProperty.class);
         verify(working, times(4)).setProperty(properties.capture());
         assertEquals("Gold", properties.getAllValues().get(3).getValue());

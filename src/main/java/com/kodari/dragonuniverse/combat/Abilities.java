@@ -66,7 +66,7 @@ public final class Abilities {
         if(c==null||!c.held||!c.spec.id.equals(id))return;
         cancelCharge(owner);
         if(player.isDead()||player.getGameMode()==GameMode.SPECTATOR||plugin.lives().eliminated(player)||plugin.fusions().legs(player)||player.getInventory().getHeldItemSlot()!=c.slot)return;
-        if(player.getWorld().getUID().equals(c.world))launch(player,c.spec,CombatMath.chargeMultiplier((int)Math.min(Math.max(0,ticks),tick-c.start),c.spec.charge));
+        if(player.getWorld().getUID().equals(c.world)&&ticks>=1)launch(player,c.spec,CombatMath.chargeMultiplier((int)Math.min(ticks,tick-c.start),c.spec.charge));
     }
     public void activate(Player player,String id){activate(player,id,false);}
     private void activate(Player player,String id,boolean held){
@@ -184,7 +184,7 @@ public final class Abilities {
         for(var entry:new ArrayList<>(charges.entrySet())){
             Player p=Bukkit.getPlayer(entry.getKey());Charge c=entry.getValue();
             if(p==null||!p.isOnline()||p.isDead()||!p.getWorld().getUID().equals(c.world)||p.getGameMode()==GameMode.SPECTATOR||plugin.fusions().legs(p)){cancelCharge(entry.getKey());continue;}
-            if(c.held){if(p.getInventory().getHeldItemSlot()!=c.slot||!p.hasActiveItem()&&tick-c.start>2||tick-c.start>=600){cancelCharge(entry.getKey());continue;}}else if(tick-c.start>=c.spec.charge+40){cancelCharge(entry.getKey());release(p,c);continue;}
+            if(c.held){if(p.getInventory().getHeldItemSlot()!=c.slot||!p.hasActiveItem()&&tick-c.start>2||tick-c.start>=600){cancelCharge(entry.getKey());if(p.hasActiveItem())p.clearActiveItem();continue;}}else if(tick-c.start>=c.spec.charge+40){cancelCharge(entry.getKey());release(p,c);continue;}
             effects.charge(p,c.spec.id,c.spec.color,EnergyVisualMath.progress(tick-c.start,c.spec.charge));
         }
         if(shots.isEmpty())return;

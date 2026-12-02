@@ -81,6 +81,7 @@ public final class TechniqueMenu implements Listener {
         if(!TechniqueProgression.unlocked(plugin.profile(p),id)||plugin.lives().eliminated(p)||plugin.fusions().legs(p))return;
         if(!plugin.isChargeable(id)){plugin.cast(p,id);return;}
         if(!item.hasData(DataComponentTypes.CONSUMABLE)){p.getInventory().setItemInMainHand(focus(id));p.sendMessage("Ability upgraded. Hold right-click again.");return;}
+        if(p.hasActiveItem()&&id.equals(focusId(p.getActiveItem())))return;
         if(plugin.beginTechniqueCharge(p,id)){e.setUseItemInHand(Event.Result.ALLOW);p.startUsingItem(EquipmentSlot.HAND);}
     }
     @EventHandler public void release(PlayerStopUsingItemEvent e){String id=focusId(e.getItem());if(id!=null)plugin.releaseTechniqueCharge(e.getPlayer(),id,e.getTicksHeldFor());}

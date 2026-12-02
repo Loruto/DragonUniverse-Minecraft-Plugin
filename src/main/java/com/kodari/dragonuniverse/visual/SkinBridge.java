@@ -8,7 +8,7 @@ import java.lang.reflect.Method;
 /** Optional SkinsRestorer 15.x integration. No persistent skin selection writes. */
 final class SkinBridge {
     private SkinBridge(){}
-    static boolean available(){return Bukkit.getPluginManager().isPluginEnabled("SkinsRestorer");}
+    static boolean available(){var manager=Bukkit.getPluginManager();return manager!=null&&manager.isPluginEnabled("SkinsRestorer");}
     static void apply(Player player,ProfileProperty texture)throws ReflectiveOperationException{
         var sr=Bukkit.getPluginManager().getPlugin("SkinsRestorer");
         if(sr==null||!sr.isEnabled())throw new IllegalStateException("SkinsRestorer unavailable");
