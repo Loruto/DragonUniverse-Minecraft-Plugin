@@ -42,7 +42,7 @@ dragon-event:
 resource-pack:
   url: ''
   manual-installed: false # Enable only if all players have the matching pack manually installed
-  sha1: '3ffc02ead724877e8272ea9ecba6ba3eb9a5626a'
+  sha1: 'ee970d187a228a3d8b0fb2fdab86760eadf00af9'
 
 combat:
   ground-slam: true
@@ -56,6 +56,7 @@ visual:
   graphical-hud: true
   cosmetics: true
   self-cosmetics: true
+  advanced-cosmetics-manual: false # Enable only when clients have the new Beta 16 archive
   menu-icons-manual: false # Enable only for clients with the new Beta 13 pack
   energy-models: true
   continuous-beams: true # Stretch existing models along simulated beam paths
