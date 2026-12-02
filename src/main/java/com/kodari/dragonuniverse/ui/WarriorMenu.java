@@ -122,14 +122,14 @@ public final class WarriorMenu implements Listener {
  }
  private void adminLives(Holder h){
   frame(h);var system=plugin.lives();String page="admin_lives";
-  button(h,4,Material.TOTEM_OF_UNDYING,"Permanent death",null,"Mode: "+system.mode(),"Normal: unlimited lives. PD: one life.","PD deaths wipe character data and carried items.");
+  button(h,4,Material.TOTEM_OF_UNDYING,"Permanent death",null,"Mode: "+system.mode(),"Normal: unlimited lives. PD: one life.","Death or disconnect during PD wipes characters.");
   adminAction(h,11,Material.LIME_DYE,"Disable PD","pd off",page);
   go(h,15,Material.WITHER_SKELETON_SKULL,"Review enabling PD","admin_lives_confirm","One life for completed characters.");
   go(h,40,Material.PLAYER_HEAD,"Player management","admin_players","Void unfair deaths even after a new character.","/duadmin pd void <player> <reason>");
   back(h,"admin");
  }
  private void adminLifeConfirm(Holder h){
-  frame(h);button(h,4,Material.WITHER_SKELETON_SKULL,"Confirm permanent death",null,"One life. All Survival deaths count.","Death wipes profile, inventory and ender chest.","No extra lives or ordinary revival.");
+  frame(h);button(h,4,Material.WITHER_SKELETON_SKULL,"Confirm permanent death",null,"One life. Death, logout, kicks and timeouts count.","Death wipes profile, inventory and ender chest.","No extra lives or ordinary revival.");
   adminAction(h,22,Material.RED_DYE,"Enable permanent death","pd on","admin_lives");
   back(h,"admin_lives");
  }

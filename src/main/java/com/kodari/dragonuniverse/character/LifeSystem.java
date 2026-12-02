@@ -72,16 +72,32 @@ public final class LifeSystem implements Listener {
         if(!p.isDead())p.setHealth(p.getMaxHealth());
         p.saveData();
     }
+    private void snapshot(Player p,String cause)throws IOException{
+        UUID id=p.getUniqueId();
+        var y=new YamlConfiguration();y.set("profile",store.snapshot(id));y.set("inventory",copy(p.getInventory().getContents()));
+        y.set("ender",copy(p.getEnderChest().getContents()));y.set("cursor",p.getItemOnCursor());
+        long now=System.currentTimeMillis();y.set("archive-id",PdArchive.id(now));y.set("time",now);y.set("player-name",p.getName());y.set("character-name",plugin.profile(p).fullName());y.set("operation","wipe");y.set("cause",cause);
+        y.set("level",p.getLevel());y.set("exp",p.getExp());y.set("total-exp",p.getTotalExperience());
+        write(file(id),y);pending.add(id);
+    }
+    // Before the main plugin's NORMAL quit handler unloads the profile.
+    // Fusion LOWEST quit cleanup has already restored personal reserves.
+    @EventHandler(priority=EventPriority.LOW)
+    public void disconnect(PlayerQuitEvent e){
+        Player p=e.getPlayer();
+        if(!LifeRules.shouldWipeDisconnect(plugin.profile(p),mode()==LifeRules.Mode.PERMADEATH,p.getGameMode()==GameMode.SURVIVAL,eliminated(p),Bukkit.isStopping()))return;
+        try{
+            snapshot(p,"DISCONNECT:"+e.getReason().name());
+            plugin.getLogger().info("PD disconnect wipe recorded: "+p.getUniqueId()+" | "+p.getName()+" | "+e.getReason());
+            e.quitMessage(net.kyori.adventure.text.Component.text(p.getName()+" lost their character by leaving during PD.",net.kyori.adventure.text.format.NamedTextColor.RED));
+        }catch(IOException|RuntimeException ex){plugin.getLogger().severe("PD disconnect snapshot failed for "+p.getUniqueId()+": "+ex.getMessage());}
+    }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void death(PlayerDeathEvent e){
         Player p=e.getEntity();UUID id=p.getUniqueId();
         if(!LifeRules.shouldWipe(plugin.profile(p),mode()==LifeRules.Mode.PERMADEATH,p.getGameMode()==GameMode.SURVIVAL,eliminated(p)))return;
         try{
-            var y=new YamlConfiguration();y.set("profile",store.snapshot(id));y.set("inventory",copy(p.getInventory().getContents()));
-            y.set("ender",copy(p.getEnderChest().getContents()));y.set("cursor",p.getItemOnCursor());
-            long now=System.currentTimeMillis();y.set("archive-id",PdArchive.id(now));y.set("time",now);y.set("player-name",p.getName());y.set("character-name",plugin.profile(p).fullName());y.set("operation","wipe");
-            y.set("level",p.getLevel());y.set("exp",p.getExp());y.set("total-exp",p.getTotalExperience());
-            write(file(id),y);pending.add(id);
+            snapshot(p,"DEATH");
             e.setKeepInventory(false);e.getDrops().clear();e.getItemsToKeep().clear();e.setDroppedExp(0);
             e.setKeepLevel(false);e.setNewExp(0);e.setNewLevel(0);e.setNewTotalExp(0);
             p.sendMessage("§cPD death recorded. Your character will be wiped upon respawn. Staff may void an unfair death later.");
@@ -139,9 +155,9 @@ public final class LifeSystem implements Listener {
     }
     public String history(UUID id){
         try{
-            if(pending.contains(id)){var y=read(file(id));return "Pending "+y.getString("operation","wipe")+" | "+y.getString("character-name","Previous character")+" | "+new Date(y.getLong("time"));}
+            if(pending.contains(id)){var y=read(file(id));return "Pending "+y.getString("operation","wipe")+" | "+y.getString("character-name","Previous character")+" | "+y.getString("cause","DEATH")+" | "+new Date(y.getLong("time"));}
             var latest=archives.latest(id);if(latest.isEmpty())return "No archived PD death.";
-            var r=latest.get();var y=read(r.path());return r.id()+" | "+y.getString("character-name","Previous character")+" | "+new Date(y.getLong("time"))+" | "+(r.consumed()?"VOIDED":"VOIDABLE");
+            var r=latest.get();var y=read(r.path());return r.id()+" | "+y.getString("character-name","Previous character")+" | "+y.getString("cause","DEATH")+" | "+new Date(y.getLong("time"))+" | "+(r.consumed()?"VOIDED":"VOIDABLE");
         }catch(IOException ex){return "Cannot read PD archive: "+ex.getMessage();}
     }
     public enum VoidResult { NONE, QUEUED, APPLIED }

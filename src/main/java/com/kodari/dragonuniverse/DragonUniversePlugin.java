@@ -30,6 +30,8 @@ import java.io.*;
 public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     private ProfileStore store;
     private LifeSystem lives;
+    private com.kodari.dragonuniverse.visual.PdWarning pdWarning;
+    public void refreshPdWarning(boolean effect){if(pdWarning!=null)pdWarning.sync(effect);}
     public LifeSystem lives(){return lives;}
     private com.kodari.dragonuniverse.rpg.RpgContent rpg;
     private Fusions fusions;
@@ -72,7 +74,8 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         fusions=new Fusions(this);adventures=new Adventures(this);models=new com.kodari.dragonuniverse.visual.ModelDisplays(this);fusions.recipe();adventures.recipe();rpg=new com.kodari.dragonuniverse.rpg.RpgContent(this);rpg.recipes();
         Objects.requireNonNull(getCommand("fusion")).setExecutor(fusions);Objects.requireNonNull(getCommand("fusion")).setTabCompleter(fusions);
         lives=new LifeSystem(this,store);
-        var pm=getServer().getPluginManager();pm.registerEvents(lives,this);pm.registerEvents(fusions,this);pm.registerEvents(adventures,this);pm.registerEvents(rpg,this);getServer().getScheduler().runTaskTimer(this,rpg::tick,20,20);
+        pdWarning=new com.kodari.dragonuniverse.visual.PdWarning(this);
+        var pm=getServer().getPluginManager();pm.registerEvents(lives,this);pm.registerEvents(pdWarning,this);pm.registerEvents(fusions,this);pm.registerEvents(adventures,this);pm.registerEvents(rpg,this);getServer().getScheduler().runTaskTimer(this,rpg::tick,20,20);
         getServer().getScheduler().runTaskTimer(this,fusions::tick,1,1);getServer().getScheduler().runTaskTimer(this,adventures::tick,20,20);pm.registerEvents(this,this);pm.registerEvents(menu,this);pm.registerEvents(balls,this);pm.registerEvents(statsMenu,this);warriorMenu=new com.kodari.dragonuniverse.ui.WarriorMenu(this);pm.registerEvents(warriorMenu,this);
         guide=new com.kodari.dragonuniverse.ui.WarriorGuide(this);
         pm.registerEvents(new com.kodari.dragonuniverse.ui.ProtectedItems(this),this);
@@ -81,6 +84,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
             offerPack(player);
             lives.reconcile(player);ensureSurname(player);if(!lives.eliminated(player))guide.ensure(player);
         }
+        refreshPdWarning(false);
         getServer().getScheduler().runTaskTimer(this,this::tick,20,20);
         getServer().getScheduler().runTaskTimer(this,abilities::tick,1,1);
         getServer().getScheduler().runTaskTimer(this,auras::tick,1,1);
@@ -137,7 +141,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     public Profile profile(Player p){return store.get(p.getUniqueId());}
     public void saveProfile(Player p){save(p.getUniqueId());}
     private void save(UUID id){try{store.save(id);}catch(IOException e){getLogger().warning("Save failed for "+id+": "+e.getMessage());}}
-    @Override public void onDisable(){if(abilities!=null)abilities.shutdown();if(rpg!=null)rpg.shutdown();if(models!=null)models.shutdown();if(fusions!=null)fusions.shutdown();if(adventures!=null)adventures.shutdown();if(store!=null)store.ids().forEach(this::save);for(Player p:Bukkit.getOnlinePlayers()){stopFlight(p);if(skins!=null)skins.restore(p);if(attributes!=null)attributes.clear(p);
+    @Override public void onDisable(){if(pdWarning!=null)pdWarning.shutdown();if(abilities!=null)abilities.shutdown();if(rpg!=null)rpg.shutdown();if(models!=null)models.shutdown();if(fusions!=null)fusions.shutdown();if(adventures!=null)adventures.shutdown();if(store!=null)store.ids().forEach(this::save);for(Player p:Bukkit.getOnlinePlayers()){stopFlight(p);if(skins!=null)skins.restore(p);if(attributes!=null)attributes.clear(p);
         HostedPackRequest request = packRequests.remove(p.getUniqueId());
         if (request != null) p.removeResourcePack(request.id());
     }}
