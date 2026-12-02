@@ -240,6 +240,17 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     private void trainActive(Player player,int amount){var p=profile(player);if((!p.form.equals("base")||p.kaioken==0)&&Forms.pathMatches(p,p.form))train(player,p.form,amount);if(p.kaioken>0)train(player,"kaioken",amount);}
     private void train(Player player,String form,int amount){var p=profile(player);var before=Forms.ALL.keySet().stream().filter(k->Forms.unlock(p,k)).collect(java.util.stream.Collectors.toSet());int oldMastery=p.mastery.getOrDefault(form,0);p.mastery.merge(form,form.equals("instinct")?amount:RacialTraits.mastery(p,amount),(a,b)->Math.min(100,a+b));if(form.equals("super_saiyan_3")&&oldMastery<100&&p.mastery.getOrDefault(form,0)>=100&&p.saiyanPath==Profile.SaiyanPath.NONE)player.sendMessage("Choose your permanent path: /transform choose ssj4 OR /transform choose ssjgod. You cannot unlock both.");if(form.equals("kaioken"))for(int tier:Kaioken.TIERS)if(oldMastery<Kaioken.tier(tier).mastery()&&Kaioken.unlocked(p,tier))player.sendMessage("Kaioken x"+tier+" unlocked: /kaioken "+tier);for(String k:Forms.ALL.keySet())if(!before.contains(k)&&Forms.unlock(p,k))player.sendMessage("Transformation unlocked: /transform "+k);}
     @EventHandler(ignoreCancelled=true,priority=EventPriority.MONITOR) public void hit(EntityDamageByEntityEvent e){if(e.getFinalDamage()<=0||!(e.getDamager() instanceof Player attacker)||!(e.getEntity() instanceof LivingEntity))return;var p=profile(attacker);if(fusions.active(attacker)||p.race==null||attacker.getGameMode()!=GameMode.SURVIVAL||!(e.getEntity() instanceof Monster))return;String technique=casting.get(attacker.getUniqueId());if(technique!=null)p.techniqueMastery.merge(technique,RacialTraits.mastery(p,1),(a,b)->Math.min(100,a+b));long now=System.currentTimeMillis();if(now-trainingHit.getOrDefault(attacker.getUniqueId(),0L)>=3000){trainingHit.put(attacker.getUniqueId(),now);trainActive(attacker,1);}}
+    public boolean claimRacialLegacy(Player player,Profile.Race race,int step){
+        if(player.isDead()||!player.isOnline()||player.getGameMode()!=GameMode.SURVIVAL||fusions.active(player)||adventures.inDuel(player))return false;
+        var p=profile(player);
+        if(!RacialLegacies.claim(p,race,step,race!=Profile.Race.NAMEKIAN||adventures.nearMaster(player))){
+            player.sendMessage("Legacy requirements not met. Check your race, training, base form and mentor proximity.");return false;
+        }
+        refresh(player);
+        player.sendMessage("§a"+(race==Profile.Race.NAMEKIAN?"Namekian legacy assimilated.":"Boss echo absorbed.")+" "+RacialLegacies.count(p)+"/3.");
+        player.getWorld().spawnParticle(Particle.END_ROD,player.getLocation().add(0,1,0),12,.35,.5,.35,.02);
+        return true;
+    }
     public void useRacialSkill(Player player){
         if(player.isDead()||!player.isOnline()||player.getGameMode()!=GameMode.SURVIVAL||fusions.active(player)||adventures.inDuel(player)){
             player.sendMessage("Racial skills require unfused Survival outside a duel.");return;
@@ -257,7 +268,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     }
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         if(!(sender instanceof Player player)){sender.sendMessage("Players only.");return true;}UUID id=player.getUniqueId();var p=profile(player);String cmd=command.getName(),a=args.length==0?"":args[0].toLowerCase(Locale.ROOT);
-        if(cmd.equals("racial")){if(a.equals("skill"))useRacialSkill(player);else warriorMenu.open(player,"racial");return true;}
+        if(cmd.equals("racial")){if(a.equals("skill"))useRacialSkill(player);else if(a.equals("legacy"))warriorMenu.open(player,"racial_legacy");else warriorMenu.open(player,"racial");return true;}
         if(cmd.equals("tutorial")){guide.open(player);return true;}
         if(cmd.equals("createcharacter")){warriorMenu.open(player,"character");return true;}
         if(cmd.equals("name")){warriorMenu.name(player,String.join(" ",args));return true;}

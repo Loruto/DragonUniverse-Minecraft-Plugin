@@ -7,14 +7,14 @@ public final class Stats {
  public static final int CAP=100;
  public static double effective(int value){int n=Math.max(0,Math.min(CAP,value)-1);return Math.min(n,24)+Math.min(Math.max(0,n-24),35)*.6+Math.max(0,n-59)*.3;}
  private static double e(Profile p,Profile.Stat s){double own=effective(p.stat(s));return p.fusionPartner==null?own:com.kodari.dragonuniverse.fusion.FusionMath.combined(own,effective(p.fusionPartner.getOrDefault(s,1)),p.fusionMethod);}
- public static double healthBonus(Profile p){return e(p,VITALITY)*.8;}
- public static double melee(Profile p){return (1+e(p,STRENGTH)*.035)*(p.fusionMethod==null?1:com.kodari.dragonuniverse.fusion.FusionMath.multiplier(p.fusionMethod))*(1+p.zenkai*.02)*RpgRules.offense(p)*RpgRules.melee(p);}
- public static double energy(Profile p){return (1+e(p,KI_POWER)*.04)*(p.fusionMethod==null?1:com.kodari.dragonuniverse.fusion.FusionMath.multiplier(p.fusionMethod))*(1+p.zenkai*.02)*RpgRules.offense(p)*RpgRules.energy(p);}
+ public static double healthBonus(Profile p){return e(p,VITALITY)*.8+RacialLegacies.health(p);}
+ public static double melee(Profile p){return (1+e(p,STRENGTH)*.035)*(p.fusionMethod==null?1:com.kodari.dragonuniverse.fusion.FusionMath.multiplier(p.fusionMethod))*(1+p.zenkai*.02)*RpgRules.offense(p)*RpgRules.melee(p)*RacialLegacies.melee(p);}
+ public static double energy(Profile p){return (1+e(p,KI_POWER)*.04)*(p.fusionMethod==null?1:com.kodari.dragonuniverse.fusion.FusionMath.multiplier(p.fusionMethod))*(1+p.zenkai*.02)*RpgRules.offense(p)*RpgRules.energy(p)*RacialLegacies.energy(p);}
  public static double speedBonus(Profile p){return Math.min(.35,e(p,AGILITY)*.006+(p.trait.equals("swift")?.04:0));}
  public static double kiEfficiency(Profile p){return RpgRules.efficiency(p)/(1+e(p,KI_CONTROL)*.025);}
  public static double maxKi(Profile p){return (100+e(p,SPIRIT)*10)*(p.flaw.equals("low_reserves")?.9:1);}
  public static double maxStamina(Profile p){return (100+e(p,ENDURANCE)*5)*(p.trait.equals("iron_will")?1.08:1);}
- public static double incoming(Profile p){return (1-Math.min(.30,e(p,ENDURANCE)*.005))*RpgRules.incoming(p);}
+ public static double incoming(Profile p){return (1-Math.min(.30,e(p,ENDURANCE)*.005))*RpgRules.incoming(p)*RacialLegacies.incoming(p);}
  public static double kiRegen(Profile p){return 2+e(p,SPIRIT)*.12;}
  public static double staminaRegen(Profile p){return (5+e(p,ENDURANCE)*.10)*(p.flaw.equals("slow_recovery")?.85:1);}
  public static double dashSpeed(Profile p){return 1.7*(1+speedBonus(p));}
