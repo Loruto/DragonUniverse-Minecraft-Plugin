@@ -107,6 +107,8 @@ public final class ProgressionView {
             lines.add("Perfect guards in unboosted base:");
             lines.add(bar(p.mastery.getOrDefault("instinct",0),id.equals("ultra_instinct")?30:15));
             lines.add("Cannot stack with Kaioken.");
+            if(id.equals("ultra_instinct")){lines.add("Avoid all attacks from weaker/equal fighters and ordinary mobs.");lines.add("Stronger foes can penetrate your evasion.");lines.add("Environmental damage still applies.");}
+            else lines.add("Imperfect evasion; consumes Ki and stamina.");
         }
         var advanced=Forms.ADVANCED.get(id);
         if(advanced!=null){lines.add("Racial rank: "+RaceProgression.rank(p)+"/"+advanced.rank());lines.add("Level: "+p.level()+"/"+advanced.level());lines.add("Prior form: "+(f.previous().equals("base")||Forms.unlock(p,f.previous())?"unlocked":"locked"));}
