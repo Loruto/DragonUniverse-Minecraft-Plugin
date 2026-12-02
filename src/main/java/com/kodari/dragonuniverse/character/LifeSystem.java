@@ -31,7 +31,7 @@ public final class LifeSystem implements Listener {
     }
     public LifeRules.Mode mode(){return plugin.getConfig().getBoolean("permanent-death.enabled",false)?LifeRules.Mode.PERMADEATH:LifeRules.Mode.OFF;}
     public boolean eliminated(Player p){return pending.contains(p.getUniqueId());}
-    public String label(Player p){return eliminated(p)?"PD character data processing":mode()==LifeRules.Mode.OFF?"PD OFF | Unlimited lives":"PD ON | 1 life";}
+    public String label(Player p){return eliminated(p)?"PD character data processing":mode()==LifeRules.Mode.OFF?"PD OFF... You can rest, for now...":"PD ON | One life. No second chances.";}
     public boolean allowed(Player p,String cmd){
         return !eliminated(p)||Set.of("pd","lives").contains(cmd)||cmd.equals("duadmin")&&p.hasPermission("dragonuniverse.admin");
     }
@@ -89,7 +89,7 @@ public final class LifeSystem implements Listener {
         try{
             snapshot(p,"DISCONNECT:"+e.getReason().name());
             plugin.getLogger().info("PD disconnect wipe recorded: "+p.getUniqueId()+" | "+p.getName()+" | "+e.getReason());
-            e.quitMessage(net.kyori.adventure.text.Component.text(p.getName()+" lost their character by leaving during PD.",net.kyori.adventure.text.format.NamedTextColor.RED));
+            e.quitMessage(net.kyori.adventure.text.Component.text(plugin.profile(p).fullName()+" ("+p.getName()+") has fallen. Cause: departure during PD.",net.kyori.adventure.text.format.NamedTextColor.RED));
         }catch(IOException|RuntimeException ex){plugin.getLogger().severe("PD disconnect snapshot failed for "+p.getUniqueId()+": "+ex.getMessage());}
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
@@ -100,7 +100,7 @@ public final class LifeSystem implements Listener {
             snapshot(p,"DEATH");
             e.setKeepInventory(false);e.getDrops().clear();e.getItemsToKeep().clear();e.setDroppedExp(0);
             e.setKeepLevel(false);e.setNewExp(0);e.setNewLevel(0);e.setNewTotalExp(0);
-            p.sendMessage("§cPD death recorded. Your character will be wiped upon respawn. Staff may void an unfair death later.");
+            p.sendMessage("§4Your story has ended. §7Your character will be wiped on respawn. Staff may void unfair deaths.");
         }catch(IOException|RuntimeException ex){
             plugin.getLogger().severe("PD snapshot failed for "+id+": "+ex.getMessage());
             p.sendMessage("§cPD snapshot failed; staff must review this death.");
@@ -119,12 +119,12 @@ public final class LifeSystem implements Listener {
                 restore(p,y);survival(p);p.saveData();
                 archives.consume(id,y.getString("archive-id"));
                 Files.delete(file(id));pending.remove(id);
-                p.sendMessage("§aStaff voided your PD death. Your original character replaced your current character.");
+                p.sendMessage("§7Fate has been rewritten. §fStaff voided your death and restored your original character, replacing your current one.");
             }else{
                 archive(id,y);reset(p);survival(p);p.teleport(p.getWorld().getSpawnLocation());p.saveData();
                 Files.delete(file(id));pending.remove(id);
                 plugin.giveGuide(p);
-                p.sendMessage("§aCharacter wiped. Use /createcharacter to start again. Staff can still void the previous death.");
+                p.sendMessage("§8Your former life is gone. §7Begin a new story with /createcharacter. Staff may still void your previous death.");
             }
         }catch(IOException|RuntimeException ex){
             if(pending.contains(id)&&p.getGameMode()!=GameMode.SPECTATOR)p.setGameMode(GameMode.SPECTATOR);

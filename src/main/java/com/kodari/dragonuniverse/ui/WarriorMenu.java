@@ -123,7 +123,7 @@ public final class WarriorMenu implements Listener {
  }
  private void adminLives(Holder h){
   frame(h);var system=plugin.lives();String page="admin_lives";
-  button(h,4,Material.TOTEM_OF_UNDYING,"Permanent death",null,"Mode: "+system.mode(),"Normal: unlimited lives. PD: one life.","Death or disconnect during PD wipes characters.");
+  button(h,4,Material.TOTEM_OF_UNDYING,"Permanent death",null,system.mode()==com.kodari.dragonuniverse.character.LifeRules.Mode.OFF?"PD OFF... You can rest, for now...":"PD ON | One life.","Normal: unlimited lives. PD: one life.","Death or disconnect during PD wipes characters.");
   adminAction(h,11,Material.LIME_DYE,"Disable PD","pd off",page);
   go(h,15,Material.WITHER_SKELETON_SKULL,"Review enabling PD","admin_lives_confirm","One life for completed characters.");
   go(h,40,Material.PLAYER_HEAD,"Player management","admin_players","Void unfair deaths even after a new character.","/duadmin pd void <player> <reason>");
