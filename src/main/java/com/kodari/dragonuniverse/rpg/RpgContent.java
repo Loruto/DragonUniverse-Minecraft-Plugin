@@ -60,7 +60,7 @@ public final class RpgContent implements Listener {
   if(type.equals("gravity")){
    if(!inGravity(p)){p.sendMessage("Visit the configured gravity chamber first.");return;}
    if(!GravityRules.allowed(number,gravityMaximum())){p.sendMessage("That intensity is disabled by staff.");return;}
-   if(!gravityPosture(p)||d.stamina<tier.staminaPerSecond()){p.sendMessage("Stand on the ground with enough stamina before activating gravity.");return;}
+   if(!p.isOnGround()||!gravityPosture(p)||d.stamina<tier.staminaPerSecond()){p.sendMessage("Stand on the ground with enough stamina before activating gravity.");return;}
   }
   trials.put(id,new Trial(type,tier,p.getLocation()));
   if(type.equals("gravity")){gravityEffect(p,GravityRules.intensity(number));p.playSound(p.getLocation(),"minecraft:block.beacon.activate",.5f,.65f);}

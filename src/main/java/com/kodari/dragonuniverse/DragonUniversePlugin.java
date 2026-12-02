@@ -172,7 +172,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         var p=profile(player);if(tier==0){stopKaioken(player);return true;}
         if(p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||Kaioken.tier(tier)==null||!Kaioken.compatible(p.form))return false;
         if(!force&&(!Kaioken.canStart(p,tier)||player.getHealth()<=Math.max(2,player.getMaxHealth()*.15)||p.kaioken==tier))return false;
-        RacialSkills.cancel(p);boolean wasOff=p.kaioken==0;p.kaioken=tier;if(!force)p.spendKi(20);else {p.ki=p.maxKi();p.stamina=p.maxStamina();p.strain=0;}
+        rpg.cancelGravity(player);RacialSkills.cancel(p);boolean wasOff=p.kaioken==0;p.kaioken=tier;if(!force)p.spendKi(20);else {p.ki=p.maxKi();p.stamina=p.maxStamina();p.strain=0;}
         charging.remove(player.getUniqueId());cancelTechniqueCharge(player);auras.begin(player,"kaioken x"+tier);if(wasOff&&p.form.equals("base"))skins.apply(player,"kaioken");return true;
     }
     private void stopKaioken(Player player){var p=profile(player);if(p.kaioken==0)return;p.kaioken=0;cancelTechniqueCharge(player);if(p.form.equals("base")){skins.restore(player);auras.clear(player.getUniqueId());}player.sendMessage("Kaioken ended. Body strain: "+p.strain+"%");saveProfile(player);}
