@@ -86,7 +86,7 @@ public final class ModelDisplays {
   for(Player p:Bukkit.getOnlinePlayers()){
    if(!plugin.getConfig().getBoolean("visual.cosmetics",true)||p.isDead()||p.getGameMode()==GameMode.SPECTATOR||plugin.fusions().legs(p)){clear(p);continue;}
    var profile=plugin.profile(p);Set<String> wanted=new HashSet<>();
-   String hair=switch(profile.form){case "super_saiyan","super_saiyan_2"->"golden_hair";case "super_saiyan_3"->"long_hair";case "super_saiyan_4"->"primal_hair";case "super_saiyan_god"->"red_hair";case "super_saiyan_blue"->"blue_hair";case "ultra_instinct"->"silver_hair";default->"";};if(!hair.isEmpty())wanted.add(hair);
+   String hair=switch(profile.form){case "super_saiyan","super_saiyan_2"->"golden_hair";case "super_saiyan_3"->"long_hair";case "super_saiyan_4"->"primal_hair";case "super_saiyan_god"->"red_hair";case "super_saiyan_blue"->"blue_hair";case "ultra_instinct","beast"->"silver_hair";default->"";};if(!hair.isEmpty())wanted.add(hair);
    if(plugin.adventures().wearsScouter(p))wanted.add("scouter");if(plugin.fusions().label(p).startsWith("POTARA"))wanted.add("potara_worn");
    if(wanted.isEmpty()){clear(p);continue;}
    UUID ownerId = p.getUniqueId();

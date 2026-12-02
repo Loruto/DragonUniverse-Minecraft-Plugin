@@ -30,6 +30,7 @@ public final class WarriorGuide {
         new Chapter("TRAIN YOUR POWER", "Defeat 5 hostile mobs, then /training claim for XP and training points. Visit a martial arts master to learn techniques.\n/specialtrain lists trials. Some require gear or a gravity room."),
         new Chapter("RACIAL ADVANCEMENT", "Open /racial. Earn three permanent ranks with levels, training points and racial trials. Saiyans need Zenkai; Humans need base mastery. Other races use specialized training. Rank 2 unlocks /racial skill in base form. Bonuses pause during fusion."),
         new Chapter("TRANSFORMATIONS", "Use /transform to see unlock requirements and select a form. Train through hostile combat.\n\nSaiyans progress from SSJ to SSJ2 and SSJ3. Other races have their own forms. /transform base ends a form."),
+        new Chapter("ADVANCED RACIAL FORMS", "Master your first racial form, earn racial ranks and gain levels. Humans unlock Beast, Namekians Orange, Majins Pure Majin, Androids Super Android, and Frieza race Golden then Black. See /transform for requirements."),
         new Chapter("SAIYAN PATHS", "At 100% SSJ3 mastery choose SSJ4 OR Super Saiyan God and later Blue. The choice is permanent.\n\n/transform opens the form menu. Review the confirmation before choosing."),
         new Chapter("KAIOKEN & INSTINCT", "Kaioken is independent and can stack with compatible forms. It strains your body. /kaioken list shows tiers.\n\nUltra Instinct is independent and cannot stack. Train perfect guards in unboosted base."),
         new Chapter("STORY & BOSSES", "Use /campaign to check the current chapter, level and enemy objectives. /campaign fight starts its boss once ready.\n\nUse /campaign abandon if you need to leave the encounter."),
@@ -47,7 +48,7 @@ public final class WarriorGuide {
         meta.author(Component.text("DragonUniverse"));
         meta.pages(CHAPTERS.stream().map(c -> (Component) Component.text(c.heading(), NamedTextColor.DARK_RED)
                 .append(Component.text("\n\n" + c.body(), NamedTextColor.BLACK))).toList());
-        meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 3);
+        meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 4);
         book.setItemMeta(meta);
         return book;
     }
@@ -66,7 +67,7 @@ public final class WarriorGuide {
             if(!isGuide(item))continue;
             found=true;
             Byte version=item.getItemMeta().getPersistentDataContainer().get(key,PersistentDataType.BYTE);
-            if(version==null||version<3){ItemStack updated=book();updated.setAmount(item.getAmount());inventory.setItem(slot,updated);}
+            if(version==null||version<4){ItemStack updated=book();updated.setAmount(item.getAmount());inventory.setItem(slot,updated);}
         }
         if(found)return;
         if (player.getInventory().firstEmpty() < 0) {

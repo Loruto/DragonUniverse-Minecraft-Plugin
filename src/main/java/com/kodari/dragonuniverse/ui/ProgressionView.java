@@ -1,6 +1,7 @@
 package com.kodari.dragonuniverse.ui;
 
 import com.kodari.dragonuniverse.character.Profile;
+import com.kodari.dragonuniverse.character.RaceProgression;
 import com.kodari.dragonuniverse.form.Forms;
 import com.kodari.dragonuniverse.form.Kaioken;
 import java.util.ArrayList;
@@ -29,19 +30,26 @@ public final class ProgressionView {
                 case SAIYAN -> throw new IllegalStateException();
             };
             result.add(new Node(id, 13));
+            String advanced=switch(p.race){case HUMAN->"beast";case NAMEKIAN->"orange_namekian";case MAJIN->"pure_majin";case ANDROID->"android_super";case FRIEZA->"golden_frieza";default->throw new IllegalStateException();};
+            result.add(new Node(advanced,22));
+            if(p.race==Profile.Race.FRIEZA)result.add(new Node("black_frieza",23));
         }
         result.add(new Node("ultra_instinct", 40));
         // Preserve visibility of staff-granted and currently forced forms from other races.
-        int[] extraSlots = {19,20,21,28,29,30,37,38,39,41,42,43};
+        int[] extraSlots = {19,20,21,22,23,24,25,28,29,30,32,33,37,38,39,41,42,43};
         int next = 0;
         for (String id : new java.util.TreeSet<>(Forms.ALL.keySet())) {
             if (id.equals("kaioken") || result.stream().anyMatch(n -> n.id().equals(id))) continue;
             if (p.form.equals(id) || p.grantedForms.contains(id) || p.mastery.getOrDefault(id,0)>0)
-                result.add(new Node(id, extraSlots[next++]));
+            {
+                while(next<extraSlots.length&&occupied(result,extraSlots[next]))next++;
+                if(next<extraSlots.length)result.add(new Node(id, extraSlots[next++]));
+            }
         }
         return List.copyOf(result);
     }
 
+    private static boolean occupied(List<Node> nodes,int slot){return nodes.stream().anyMatch(n->n.slot()==slot);}
     public static State state(Profile p, String id) {
         if (p.form.equals(id)) return State.ACTIVE;
         var path = Forms.pathFor(id);
@@ -66,6 +74,12 @@ public final class ProgressionView {
             case "majin_awakening" -> "Majin Awakening";
             case "android_overdrive" -> "Android Overdrive";
             case "final_form" -> "Final Form";
+            case "beast" -> "Beast";
+            case "orange_namekian" -> "Orange Namekian";
+            case "pure_majin" -> "Pure Majin";
+            case "android_super" -> "Super Android";
+            case "golden_frieza" -> "Golden Frieza";
+            case "black_frieza" -> "Black Frieza";
             default -> id;
         };
     }
@@ -88,6 +102,8 @@ public final class ProgressionView {
             lines.add(bar(p.mastery.getOrDefault("instinct",0),30));
             lines.add("Cannot stack with Kaioken.");
         }
+        var advanced=Forms.ADVANCED.get(id);
+        if(advanced!=null){lines.add("Racial rank: "+RaceProgression.rank(p)+"/"+advanced.rank());lines.add("Level: "+p.level()+"/"+advanced.level());lines.add("Prior form: "+(Forms.unlock(p,f.previous())?"unlocked":"locked"));}
         var path=Forms.pathFor(id);
         if(path!=Profile.SaiyanPath.NONE) lines.add("Path: "+path+" | Yours: "+p.saiyanPath);
         if(p.grantedForms.contains(id)) lines.add("Staff-granted unlock (path rules still apply).");
