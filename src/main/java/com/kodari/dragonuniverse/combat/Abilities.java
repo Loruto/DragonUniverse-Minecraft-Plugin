@@ -15,7 +15,7 @@ import java.util.*;
 /** Main-thread bounded simulation; visual entities do not drive collision or damage. */
 public final class Abilities {
     private record Spec(String id,double damage,double range,int cooldown,int charge,double speed,boolean beam,Color color) {}
-    private record Charge(Spec spec,long start,UUID world) {}
+    private record Charge(Spec spec,long start,UUID world,boolean held,int slot) {}
     private static final class Shot {
         final UUID owner; final Spec spec; final World world; final Vector direction;
         Vector position; final Vector visualOrigin; double remaining,power; int age; ItemDisplay visual; Transformation lastTransform; final Set<UUID> viewers=new HashSet<>();
@@ -56,7 +56,20 @@ public final class Abilities {
     private boolean ready(UUID id,Spec s){return cooldowns.getOrDefault(id,Map.of()).getOrDefault(s.id,0L)<=tick;}
     public boolean charging(UUID id){return charges.containsKey(id);}
     public void cancelCharge(UUID id){charges.remove(id);effects.clearCharge(id);}
-    public void activate(Player player,String id){
+    public boolean isChargeable(String id){var s=spec(id);return s!=null&&s.charge>0&&!id.equals("healing")&&!id.equals("energybarrier");}
+    public boolean beginHeld(Player player,String id){
+        UUID owner=player.getUniqueId();if(charges.containsKey(owner))return false;
+        activate(player,id,true);return charges.containsKey(owner);
+    }
+    public void releaseHeld(Player player,String id,int ticks){
+        UUID owner=player.getUniqueId();Charge c=charges.get(owner);
+        if(c==null||!c.held||!c.spec.id.equals(id))return;
+        cancelCharge(owner);
+        if(player.isDead()||player.getGameMode()==GameMode.SPECTATOR||plugin.lives().eliminated(player)||plugin.fusions().legs(player)||player.getInventory().getHeldItemSlot()!=c.slot)return;
+        if(player.getWorld().getUID().equals(c.world)&&ticks>=1)launch(player,c.spec,CombatMath.chargeMultiplier((int)Math.min(ticks,tick-c.start),c.spec.charge));
+    }
+    public void activate(Player player,String id){activate(player,id,false);}
+    private void activate(Player player,String id,boolean held){
         var p=plugin.profile(player);var s=spec(id);UUID owner=player.getUniqueId();if(s==null||p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR)return;
         if(struggles.containsKey(owner)){player.sendMessage("Use /clash to boost your current beam.");return;}
         if(!TechniqueProgression.unlocked(p,id)){player.sendMessage(TechniqueProgression.requirements(p,id));return;}
@@ -66,10 +79,10 @@ public final class Abilities {
             if(id.equals("energybarrier")){barriers.put(owner,tick+80);player.sendMessage("Energy barrier: 4 seconds of reduced incoming combat damage.");}else{player.setHealth(Math.min(player.getMaxHealth(),player.getHealth()+6));player.sendMessage("Healing: restored up to 6 HP.");}dust(player.getWorld(),player.getLocation().add(0,1,0),s.color,1.5f,18,.5);return;
         }
         var current=charges.get(owner);
-        if(current!=null){if(!current.spec.id.equals(id)){player.sendMessage("Cancel your current charge first: /cancelcharge");return;}cancelCharge(owner);release(player,current);return;}
+        if(current!=null){if(held||current.held)return;if(!current.spec.id.equals(id)){player.sendMessage("Cancel your current charge first: /cancelcharge");return;}cancelCharge(owner);release(player,current);return;}
         if(!ready(owner,s)||!p.hasKi(cost(p,s,1))){player.sendMessage("Technique cooling down or insufficient Ki.");return;}
         if(s.charge==0){launch(player,s,1);return;}
-        charges.put(owner,new Charge(s,tick,player.getWorld().getUID()));player.playSound(player.getLocation(),"dragonuniverse:charge",.7f,1);player.sendMessage("Charging "+id+" — activate again to release; /cancelcharge to cancel.");
+        charges.put(owner,new Charge(s,tick,player.getWorld().getUID(),held,player.getInventory().getHeldItemSlot()));player.playSound(player.getLocation(),"dragonuniverse:charge",.7f,1);player.sendMessage("Charging "+id+(held?" — release right-click to fire.":" — activate again to release; /cancelcharge to cancel."));
     }
     private void release(Player p,Charge c){if(p.getWorld().getUID().equals(c.world))launch(p,c.spec,CombatMath.chargeMultiplier((int)(tick-c.start),c.spec.charge));}
     private void launch(Player player,Spec s,double factor){
@@ -171,7 +184,7 @@ public final class Abilities {
         for(var entry:new ArrayList<>(charges.entrySet())){
             Player p=Bukkit.getPlayer(entry.getKey());Charge c=entry.getValue();
             if(p==null||!p.isOnline()||p.isDead()||!p.getWorld().getUID().equals(c.world)||p.getGameMode()==GameMode.SPECTATOR||plugin.fusions().legs(p)){cancelCharge(entry.getKey());continue;}
-            if(tick-c.start>=c.spec.charge+40){cancelCharge(entry.getKey());release(p,c);continue;}
+            if(c.held){if(p.getInventory().getHeldItemSlot()!=c.slot||!p.hasActiveItem()&&tick-c.start>2||tick-c.start>=600){cancelCharge(entry.getKey());if(p.hasActiveItem())p.clearActiveItem();continue;}}else if(tick-c.start>=c.spec.charge+40){cancelCharge(entry.getKey());release(p,c);continue;}
             effects.charge(p,c.spec.id,c.spec.color,EnergyVisualMath.progress(tick-c.start,c.spec.charge));
         }
         if(shots.isEmpty())return;

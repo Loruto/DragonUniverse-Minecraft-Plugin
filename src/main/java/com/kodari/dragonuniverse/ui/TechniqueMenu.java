@@ -7,7 +7,11 @@ import org.bukkit.*;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
 import org.bukkit.event.inventory.*;
-import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.*;
+import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.Consumable;
+import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation;
 import org.bukkit.event.block.Action;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -34,9 +38,9 @@ public final class TechniqueMenu implements Listener {
             var item=playerHasModel(player,known)?icon(id):new ItemStack(known?Material.FIRE_CHARGE:Material.GRAY_DYE);
             var meta=item.getItemMeta();
             meta.displayName(Component.text(NAMES.get(i),known?net.kyori.adventure.text.format.NamedTextColor.GOLD:net.kyori.adventure.text.format.NamedTextColor.GRAY));
-            meta.lore(List.of(Component.text(id.equals(p.selectedTechnique)&&known?"Selected":known?"Unlocked":"Locked"),
+            meta.lore(List.of(Component.text(known?(equipped(player,id)?"Equipped — click to remove":"Unlocked — click to equip"):"Locked"),
                 net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize("Mastery: "+ProgressionView.bar(p.techniqueMastery.getOrDefault(id,0),100)),
-                Component.text(known?"Click to equip":TechniqueProgression.requirements(p,id)))); item.setItemMeta(meta);
+                Component.text(known?"Each ability has its own hotbar item":TechniqueProgression.requirements(p,id)))); item.setItemMeta(meta);
             holder.inventory.setItem(9+i,item);
         }
         var back=new ItemStack(Material.ARROW);var bm=back.getItemMeta();bm.displayName(Component.text("Back to warrior menu"));back.setItemMeta(bm);holder.inventory.setItem(31,back);player.openInventory(holder.inventory);
@@ -46,7 +50,10 @@ public final class TechniqueMenu implements Listener {
         int i=IDS.indexOf(id); if(i<0) throw new IllegalArgumentException("Unknown technique");
         var item=new ItemStack(Material.PAPER); var meta=item.getItemMeta(); meta.displayName(Component.text(NAMES.get(i))); meta.setItemModel(new NamespacedKey(plugin,id)); item.setItemMeta(meta); return item;
     }
-    private ItemStack focus(String id){var item=icon(id);var meta=item.getItemMeta();meta.getPersistentDataContainer().set(focusKey,PersistentDataType.STRING,id);meta.lore(List.of(Component.text("Right-click to charge / release (instant for quick attacks)")));item.setItemMeta(meta);return item;}
+    private String focusId(ItemStack item){return item==null||!item.hasItemMeta()?null:item.getItemMeta().getPersistentDataContainer().get(focusKey,PersistentDataType.STRING);}
+    private boolean equipped(Player p,String id){for(ItemStack item:p.getInventory().getContents())if(id.equals(focusId(item)))return true;return false;}
+    private ItemStack focus(String id){var item=icon(id);var meta=item.getItemMeta();meta.getPersistentDataContainer().set(focusKey,PersistentDataType.STRING,id);meta.lore(List.of(Component.text(plugin.isChargeable(id)?"Hold right-click to charge; release to fire":"Right-click to cast")));meta.setMaxStackSize(1);item.setItemMeta(meta);if(plugin.isChargeable(id))item.setData(DataComponentTypes.CONSUMABLE,Consumable.consumable().consumeSeconds(120).animation(ItemUseAnimation.BOW).hasConsumeParticles(false).build());return item;}
+    public void upgrade(Player p){var inv=p.getInventory();for(int i=0;i<inv.getSize();i++){String id=focusId(inv.getItem(i));if(id!=null&&IDS.contains(id))inv.setItem(i,focus(id));}}
     @EventHandler public void click(InventoryClickEvent e){
         if(!(e.getView().getTopInventory().getHolder() instanceof Holder h))return;
         e.setCancelled(true);
@@ -54,14 +61,15 @@ public final class TechniqueMenu implements Listener {
         int raw=e.getRawSlot();
         if(raw!=31&&(raw<9||raw>=9+IDS.size()))return;
         Bukkit.getScheduler().runTask(plugin,()->{
-            if(!p.isOnline()||p.isDead()||p.getOpenInventory().getTopInventory().getHolder()!=h||plugin.fusions().legs(p))return;
+            if(!p.isOnline()||p.isDead()||plugin.lives().eliminated(p)||p.getOpenInventory().getTopInventory().getHolder()!=h||plugin.fusions().legs(p))return;
             if(raw==31){if(plugin.fusions().active(p))p.closeInventory();else plugin.openMenu(p,false);return;}
             int i=raw-9;String id=IDS.get(i);var profile=plugin.profile(p);
             if(!TechniqueProgression.unlocked(profile,id)){p.sendMessage(TechniqueProgression.requirements(profile,id));return;}
-            var inv=p.getInventory(); int existing=-1;
-            for(int slot=0;slot<36;slot++){var item=inv.getItem(slot);if(item!=null&&item.hasItemMeta()&&item.getItemMeta().getPersistentDataContainer().has(focusKey,PersistentDataType.STRING)){existing=slot;break;}}
-            if(existing>=0)inv.setItem(existing,focus(id));else if(!inv.addItem(focus(id)).isEmpty()){p.sendMessage("Free an inventory slot first.");return;}
-            profile.selectedTechnique=id;plugin.saveProfile(p);p.closeInventory();p.sendMessage("Equipped "+NAMES.get(i));
+            var inv=p.getInventory();boolean found=false;
+            for(int slot=0;slot<inv.getSize();slot++)if(id.equals(focusId(inv.getItem(slot)))){inv.setItem(slot,null);found=true;}
+            if(found){plugin.cancelTechniqueCharge(p);p.sendMessage("Unequipped "+NAMES.get(i));}
+            else {int empty=-1;for(int slot=0;slot<9;slot++){var item=inv.getItem(slot);if(item==null||item.getType().isAir()){empty=slot;break;}}if(empty<0){p.sendMessage("Free a hotbar slot first.");return;}inv.setItem(empty,focus(id));profile.selectedTechnique=id;plugin.saveProfile(p);p.sendMessage("Equipped "+NAMES.get(i));}
+            open(p,profile);
         });
     }
     @EventHandler public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Holder)e.setCancelled(true);}
@@ -69,6 +77,17 @@ public final class TechniqueMenu implements Listener {
         if(e.getHand()!=EquipmentSlot.HAND||(e.getAction()!=Action.RIGHT_CLICK_AIR&&e.getAction()!=Action.RIGHT_CLICK_BLOCK))return;
         var item=e.getItem();if(item==null||!item.hasItemMeta())return;
         String id=item.getItemMeta().getPersistentDataContainer().get(focusKey,PersistentDataType.STRING);if(id==null||!IDS.contains(id))return;
-        e.setCancelled(true);if(!id.equals(plugin.profile(e.getPlayer()).selectedTechnique)){e.getPlayer().sendMessage("Equip this technique with /techniques first.");return;}plugin.cast(e.getPlayer(),id);
+        Player p=e.getPlayer();e.setUseInteractedBlock(Event.Result.DENY);e.setUseItemInHand(Event.Result.DENY);
+        if(!TechniqueProgression.unlocked(plugin.profile(p),id)||plugin.lives().eliminated(p)||plugin.fusions().legs(p))return;
+        if(!plugin.isChargeable(id)){plugin.cast(p,id);return;}
+        if(!item.hasData(DataComponentTypes.CONSUMABLE)){p.getInventory().setItemInMainHand(focus(id));p.sendMessage("Ability upgraded. Hold right-click again.");return;}
+        if(p.hasActiveItem()&&id.equals(focusId(p.getActiveItem())))return;
+        if(plugin.beginTechniqueCharge(p,id)){e.setUseItemInHand(Event.Result.ALLOW);p.startUsingItem(EquipmentSlot.HAND);}
+    }
+    @EventHandler public void release(PlayerStopUsingItemEvent e){String id=focusId(e.getItem());if(id!=null)plugin.releaseTechniqueCharge(e.getPlayer(),id,e.getTicksHeldFor());}
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void switchSlot(PlayerItemHeldEvent e){plugin.cancelTechniqueCharge(e.getPlayer());}
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void swap(PlayerSwapHandItemsEvent e){plugin.cancelTechniqueCharge(e.getPlayer());}
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void openOther(InventoryOpenEvent e){if(e.getPlayer() instanceof Player p)plugin.cancelTechniqueCharge(p);}
+    @EventHandler public void consume(PlayerItemConsumeEvent e){if(focusId(e.getItem())!=null){e.setCancelled(true);plugin.cancelTechniqueCharge(e.getPlayer());}
     }
 }

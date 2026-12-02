@@ -233,14 +233,14 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         HostedPackRequest request = packRequests.get(event.getPlayer().getUniqueId());
         if (request != null) request.acknowledge(event.getID(), event.getStatus().name());
     }
-    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void racialTeleport(PlayerTeleportEvent e){RacialSkills.cancel(profile(e.getPlayer()));}
-    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void racialMode(PlayerGameModeChangeEvent e){RacialSkills.cancel(profile(e.getPlayer()));if(profile(e.getPlayer()).form.equals("great_ape"))base(e.getPlayer());}
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void racialTeleport(PlayerTeleportEvent e){cancelTechniqueCharge(e.getPlayer());RacialSkills.cancel(profile(e.getPlayer()));}
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void racialMode(PlayerGameModeChangeEvent e){cancelTechniqueCharge(e.getPlayer());RacialSkills.cancel(profile(e.getPlayer()));if(profile(e.getPlayer()).form.equals("great_ape"))base(e.getPlayer());}
     @EventHandler public void worldChange(PlayerChangedWorldEvent e){RacialSkills.cancel(profile(e.getPlayer()));if(profile(e.getPlayer()).form.equals("great_ape"))base(e.getPlayer());models.clear(e.getPlayer());models.forgetViewer(e.getPlayer());abilities.clear(e.getPlayer().getUniqueId());auras.clear(e.getPlayer().getUniqueId());}
     @EventHandler public void quit(PlayerQuitEvent e){var p=e.getPlayer();var id=p.getUniqueId();warriorMenu.clear(p);models.clear(p);models.forgetViewer(p);base(p);skins.forget(id);stopFlight(p);charging.remove(id);dash.remove(id);guardStart.remove(id);vanish.remove(id);lastAttack.remove(id);combo.remove(id);casting.remove(id);abilities.clear(id);auras.clear(id);packRequests.remove(id);trainingHit.remove(id);instinctHit.remove(id);try{store.unload(id);}catch(IOException ex){getLogger().warning(ex.getMessage());}}
     @EventHandler public void death(PlayerDeathEvent e){var p=e.getEntity();models.clear(p);base(p);charging.remove(p.getUniqueId());stopFlight(p);combo.remove(p.getUniqueId());abilities.clear(p.getUniqueId());auras.clear(p.getUniqueId());}
     @EventHandler public void sneak(PlayerToggleSneakEvent e){if(e.isSneaking())guardStart.put(e.getPlayer().getUniqueId(),System.currentTimeMillis());else guardStart.remove(e.getPlayer().getUniqueId());}
-    @EventHandler public void respawn(PlayerRespawnEvent e){getServer().getScheduler().runTask(this,()->{if(e.getPlayer().isOnline()){lives.reconcile(e.getPlayer());attributes.apply(e.getPlayer(),profile(e.getPlayer()));if(!lives.eliminated(e.getPlayer()))guide.ensure(e.getPlayer());}});}
-    @EventHandler public void join(PlayerJoinEvent e){lives.reconcile(e.getPlayer());attributes.apply(e.getPlayer(),profile(e.getPlayer()));if(profile(e.getPlayer()).race==null || profile(e.getPlayer()).characterName.isBlank())e.getPlayer().sendMessage("§6DragonUniverse §7» §fType /createcharacter to create your character.");offerPack(e.getPlayer());ensureSurname(e.getPlayer());if(!lives.eliminated(e.getPlayer()))guide.ensure(e.getPlayer());}
+    @EventHandler public void respawn(PlayerRespawnEvent e){getServer().getScheduler().runTask(this,()->{if(e.getPlayer().isOnline()){lives.reconcile(e.getPlayer());attributes.apply(e.getPlayer(),profile(e.getPlayer()));menu.upgrade(e.getPlayer());if(!lives.eliminated(e.getPlayer()))guide.ensure(e.getPlayer());}});}
+    @EventHandler public void join(PlayerJoinEvent e){lives.reconcile(e.getPlayer());attributes.apply(e.getPlayer(),profile(e.getPlayer()));if(profile(e.getPlayer()).race==null || profile(e.getPlayer()).characterName.isBlank())e.getPlayer().sendMessage("§6DragonUniverse §7» §fType /createcharacter to create your character.");offerPack(e.getPlayer());menu.upgrade(e.getPlayer());ensureSurname(e.getPlayer());if(!lives.eliminated(e.getPlayer()))guide.ensure(e.getPlayer());}
     @EventHandler public void kill(EntityDeathEvent e){Player killer=e.getEntity().getKiller();if(isCampaignBoss(e.getEntity())||killer==null||killer.getGameMode()!=GameMode.SURVIVAL||!(e.getEntity() instanceof Monster))return;if(fusions.active(killer)){fusions.reward(killer);return;}var p=profile(killer);if(p.race!=null){int old=p.level();p.reward(25);if(p.level()>old)killer.sendMessage("Level "+p.level()+"! +"+(3*(p.level()-old))+" attribute points.");trainActive(killer,5);}}
     @EventHandler(ignoreCancelled=true,priority=EventPriority.HIGH) public void combat(EntityDamageByEntityEvent e){
         long now=System.currentTimeMillis();
@@ -282,6 +282,10 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         saveProfile(player);
         player.getWorld().spawnParticle(Particle.END_ROD,player.getLocation().add(0,1,0),12,.35,.5,.35,.02);
     }
+    public boolean isChargeable(String id){return abilities.isChargeable(id);}
+    public boolean beginTechniqueCharge(Player player,String id){if(lives.eliminated(player)||fusions.legs(player))return false;charging.remove(player.getUniqueId());return abilities.beginHeld(player,id);}
+    public void releaseTechniqueCharge(Player player,String id,int ticks){abilities.releaseHeld(player,id,ticks);}
+    public void cancelTechniqueCharge(Player p){abilities.cancelCharge(p.getUniqueId());if(p.hasActiveItem()&&p.getActiveItem().hasItemMeta()&&p.getActiveItem().getItemMeta().getPersistentDataContainer().has(new NamespacedKey(this,"technique_focus"),org.bukkit.persistence.PersistentDataType.STRING))p.clearActiveItem();}
     public void cast(Player player,String a){if(lives.eliminated(player))return;if(fusions.legs(player))return;if(!TechniqueMenu.IDS.contains(a)){player.sendMessage("Use /techniques to select a technique.");return;}charging.remove(player.getUniqueId());abilities.activate(player,a);}
     public void energyDamage(Player attacker,LivingEntity target,String technique,double power){
         UUID id=attacker.getUniqueId();casting.put(id,technique);try{target.damage(power,attacker);}finally{casting.remove(id);}
@@ -311,7 +315,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
             case "mastery" -> player.sendMessage("Forms: "+p.mastery+" | Techniques: "+p.techniqueMastery);
             case "ability" -> cast(player,a);
             case "clash" -> abilities.boost(player);
-            case "cancelcharge" -> {abilities.cancelCharge(id);player.sendMessage("Charge cancelled.");}
+            case "cancelcharge" -> {cancelTechniqueCharge(player);player.sendMessage("Charge cancelled.");}
             case "techniques" -> menu.open(player,p);
             case "dash" -> {long now=System.currentTimeMillis();if(p.stamina>=12&&dash.getOrDefault(id,0L)<=now){p.stamina-=12;dash.put(id,now+4000);player.setVelocity(player.getLocation().getDirection().multiply(Stats.dashSpeed(p)));}}
             case "vanish" -> {long now=System.currentTimeMillis();if(p.stamina<25||vanish.getOrDefault(id,0L)>now){player.sendMessage("Vanish needs 25 stamina and a 6s cooldown.");break;}var dir=player.getLocation().getDirection();dir.setY(0);if(dir.lengthSquared()<.01)break;dir.normalize();var dest=player.getLocation().clone();boolean safe=true;for(int step=0;step<6;step++){dest.add(dir.clone().multiply(.5));if(!dest.getBlock().isPassable()||!dest.clone().add(0,1,0).getBlock().isPassable()||!player.getWorld().getWorldBorder().isInside(dest)){safe=false;break;}}if(!safe){player.sendMessage("Vanish path is obstructed.");break;}var from=player.getLocation();if(player.teleport(dest)){p.stamina-=25;vanish.put(id,now+6000);player.getWorld().spawnParticle(Particle.CLOUD,from.add(0,1,0),15,.3,.5,.3,.02);}}

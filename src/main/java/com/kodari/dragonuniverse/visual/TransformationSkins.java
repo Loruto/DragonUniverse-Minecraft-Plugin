@@ -128,8 +128,11 @@ public final class TransformationSkins {
         profile.removeProperty("textures");
         profile.setProperty(result.texture());
         try {
-            player.setPlayerProfile(profile);
-            status.put(id, "PROFILE_SET " + request.form() + " (" + request.account() + ")");
+            String backend="PAPER";
+            if(SkinBridge.available()){
+                try{SkinBridge.apply(player,result.texture());backend="SKINSRESTORER";}catch(ReflectiveOperationException|RuntimeException ex){plugin.getLogger().warning("SkinsRestorer refresh failed: "+ex);player.setPlayerProfile(profile);backend="PAPER_FALLBACK";}
+            }else player.setPlayerProfile(profile);
+            status.put(id, backend+" PROFILE_SET " + request.form() + " (" + request.account() + ")");
         } catch (RuntimeException error) {
             restore(player);
             status.merge(id, "APPLY_FAILED " + request.account(), (restoration, apply) -> apply + ", " + restoration);
@@ -147,7 +150,9 @@ public final class TransformationSkins {
             PlayerProfile current = player.getPlayerProfile().clone();
             current.removeProperty("textures");
             original.forEach(current::setProperty);
-            player.setPlayerProfile(current);
+            boolean restored=false;
+            if(SkinBridge.available()&&!original.isEmpty())try{SkinBridge.apply(player,original.getFirst());restored=true;}catch(ReflectiveOperationException|RuntimeException ex){plugin.getLogger().warning("SkinsRestorer base restore failed: "+ex);}
+            if(!restored)player.setPlayerProfile(current);
             originals.remove(id);
         } catch (RuntimeException error) {
             status.put(id, "RESTORE_FAILED");
