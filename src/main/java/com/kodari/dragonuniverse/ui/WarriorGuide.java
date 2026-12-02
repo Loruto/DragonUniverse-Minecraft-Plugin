@@ -39,7 +39,7 @@ public final class WarriorGuide {
         new Chapter("DRAGON BALLS", "Hostile mobs can drop Dragon Balls. Collect all seven different stars.\n/dragonball checks missing stars.\n/dragonball wish potential, restore or training grants the corresponding wish."),
         new Chapter("FUSION", "Stand close to a partner in base form. Use /du > Fusion to invite them. Both must consent. Dance and Potara share a body; roles are randomized. Potara requires earrings. /fusion leave ends fusion."),
         new Chapter("WORLD & EQUIPMENT", "/planet lists configured destinations. Travel needs level 5 and base form.\n/tournament status checks sparring.\n/equipment lists recipes for useful gear, including Senzu and Dragon Radar."),
-        new Chapter("LIVES & PERMANENT DEATH", "Normal mode has unlimited lives. Staff may enable PD: one life, all Survival deaths count. PD wipes your character and items automatically on respawn. Staff can void your latest unfair death even after a new character or logout. Surnames roll once per character."),
+        new Chapter("LIVES & PERMANENT DEATH", "Red boss bar = PD ON. Death or disconnect wipes your character and items. PD OFF = unlimited lives. Staff may void unfair wipes even after a new character or logout. Surnames roll once per character."),
         new Chapter("YOUR ITEMS", "Ability focuses and this guide cannot be dropped. Gear and consumables can be traded and survive death. Dragon Balls drop on death unless the server keeps inventory. Normal items follow server rules. PD wipes override retention."),
         new Chapter("NEED HELP?", "Use /du for menus and /tutorial to read this guide any time. Install the matching resource pack for models and HUD visuals. Ask staff about planet, arena and training locations. Enjoy the journey!")
     );
@@ -51,7 +51,7 @@ public final class WarriorGuide {
         meta.author(Component.text("DragonUniverse"));
         meta.pages(CHAPTERS.stream().map(c -> (Component) Component.text(c.heading(), NamedTextColor.DARK_RED)
                 .append(Component.text("\n\n" + c.body(), NamedTextColor.BLACK))).toList());
-        meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 9);
+        meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 11);
         book.setItemMeta(meta);
         return book;
     }
@@ -70,7 +70,7 @@ public final class WarriorGuide {
             if(!isGuide(item))continue;
             found=true;
             Byte version=item.getItemMeta().getPersistentDataContainer().get(key,PersistentDataType.BYTE);
-            if(version==null||version<9){ItemStack updated=book();updated.setAmount(item.getAmount());inventory.setItem(slot,updated);}
+            if(version==null||version<11){ItemStack updated=book();updated.setAmount(item.getAmount());inventory.setItem(slot,updated);}
         }
         if(found)return;
         if (player.getInventory().firstEmpty() < 0) {

@@ -35,4 +35,14 @@ public class LifeRulesTest {
   assertEquals(surname,restored.surname);assertEquals(12345,restored.xp);assertEquals(90,(int)restored.mastery.get("base"));
   assertEquals(55,restored.trainingPoints);assertTrue(restored.grantedForms.contains("beast"));assertEquals(Profile.SaiyanPath.DIVINE,restored.saiyanPath);
  }
+
+ @Test public void disconnectWipesOnlyDuringActivePdAndNotOnServerShutdown(){
+  var p=ready();
+  assertTrue(LifeRules.shouldWipeDisconnect(p,true,true,false,false));
+  assertFalse(LifeRules.shouldWipeDisconnect(p,false,true,false,false));
+  assertFalse(LifeRules.shouldWipeDisconnect(p,true,true,false,true));
+  assertFalse(LifeRules.shouldWipeDisconnect(p,true,true,true,false));
+  assertFalse(LifeRules.shouldWipeDisconnect(p,true,false,false,false));
+  assertFalse(LifeRules.shouldWipeDisconnect(new Profile(),true,true,false,false));
+ }
 }

@@ -43,7 +43,7 @@ public class LifeSystemTest {
   snapshot.set("level",12);snapshot.set("total-exp",216);snapshot.set("exp",.5);
   var path=archive.path(id,key,false);java.nio.file.Files.createDirectories(path.getParent());snapshot.save(path.toFile());
   var fresh=new Profile();fresh.race=Profile.Race.HUMAN;fresh.characterName="New";fresh.trait="swift";fresh.xp=50;store.replace(id,fresh);
-  var plugin=mock(DragonUniversePlugin.class);when(plugin.getDataFolder()).thenReturn(root);when(plugin.getConfig()).thenReturn(new YamlConfiguration());
+  var plugin=mock(DragonUniversePlugin.class);when(plugin.getLogger()).thenReturn(java.util.logging.Logger.getLogger("PD-test"));when(plugin.getDataFolder()).thenReturn(root);when(plugin.getConfig()).thenReturn(new YamlConfiguration());
   var fusion=mock(com.kodari.dragonuniverse.fusion.Fusions.class);when(plugin.fusions()).thenReturn(fusion);
   try(var bukkit=mockStatic(org.bukkit.Bukkit.class)){
    bukkit.when(()->org.bukkit.Bukkit.getPlayer(id)).thenReturn(null);
