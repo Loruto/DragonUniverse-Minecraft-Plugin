@@ -54,7 +54,6 @@ public final class LifeSystem implements Listener {
         Player p=e.getEntity();var d=plugin.profile(p);
         boolean exempt=plugin.getConfig().getBoolean("lives.exempt-duels",true)&&plugin.adventures().inDuel(p);
         if(!LifeRules.recordDeath(d,mode(),configured(),p.getGameMode()==GameMode.SURVIVAL,exempt))return;
-        if(eliminated(p))d.livesSpectator=true;
         plugin.saveProfile(p);
         p.sendMessage(eliminated(p)?"§cYour final life is lost. Your character is archived; ask staff about revival.":"§e"+label(p));
     }
@@ -67,6 +66,7 @@ public final class LifeSystem implements Listener {
         Player p=e.getPlayer();if(!eliminated(p))return;
         String label=e.getMessage().substring(1).split("\\s+",2)[0].toLowerCase(Locale.ROOT);
         if(label.startsWith("dragonuniverse:"))label=label.substring("dragonuniverse:".length());
+        if(label.equals("dragonuniverse"))label="du";else if(label.equals("duguide"))label="tutorial";else if(label.equals("dragonadmin"))label="duadmin";
         var cmd=plugin.getCommand(label);if(cmd==null)return;
         if(allowed(p,cmd.getName()))return;
         e.setCancelled(true);p.sendMessage("§cYour character has no lives remaining. /lives");
