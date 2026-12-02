@@ -113,13 +113,21 @@ public final class WarriorMenu implements Listener {
   go(h,16,Material.FIRE_CHARGE,"Ability terrain settings","admin_terrain_abilities");
   go(h,38,Material.TOTEM_OF_UNDYING,"Lives & permanent death","admin_lives","Mode: "+plugin.lives().mode());
   cmd(h,20,Material.ZOMBIE_HEAD,"Spawn boss","duadmin spawnboss");
-  cmd(h,22,Material.BOOK,"Spawn master","duadmin spawnmaster");
+  go(h,22,Material.BOOK,"Place martial arts masters","admin_masters");
   cmd(h,24,Material.IRON_BLOCK,"Set gravity room","duadmin setgravity");
   cmd(h,28,Material.COMPASS,"Set arena A here","duadmin setarena a");
   cmd(h,30,Material.COMPASS,"Set arena B here","duadmin setarena b");
   cmd(h,32,Material.BOOK,"All staff commands","duadmin help");
   button(h,34,Material.PAPER,"Planet locations",null,"/duadmin setplanet <id> at your current position");
   back(h,"main");
+ }
+ private void adminMasters(Holder h){
+  frame(h);button(h,4,Material.BOOK,"Martial arts masters",null,"Spawn at your current position.","Specialists have unique curricula and reduced lesson costs.");
+  int[] slots={11,13,15,29,31,33};int i=0;
+  for(var school:com.kodari.dragonuniverse.rpg.MasterLessons.School.values()){
+   cmd(h,slots[i++],Material.VILLAGER_SPAWN_EGG,school.label(),"duadmin spawnmaster "+school.id(),school.syllabus().size()+" techniques","Click to place this master");
+  }
+  back(h,"admin");
  }
  private void adminLives(Holder h){
   frame(h);var system=plugin.lives();String page="admin_lives";
@@ -193,6 +201,7 @@ public final class WarriorMenu implements Listener {
    }
   }
   cmd(h,16,Material.EXPERIENCE_BOTTLE,"Claim combat challenge","training claim",d.trainingKills+"/5 kills");
+  cmd(h,43,Material.BOOK,"Martial arts schools","training masters","Find different masters to learn specialized techniques.");
   cmd(h,25,Material.BARRIER,"Cancel session","specialtrain cancel");
   button(h,34,Material.PAPER,"Active session",null,plugin.trainingStatus(p).isBlank()?"None":plugin.trainingStatus(p));
   back(h,"main");
@@ -462,6 +471,7 @@ public final class WarriorMenu implements Listener {
  case "power" -> {int k=9;for(int n=10;n<=100;n+=10)cmd(h,k++,Material.REDSTONE,"Release "+n+"%","power "+n);cmd(h,23,Material.FEATHER,"Toggle flight","kifly");cmd(h,24,Material.BLAZE_POWDER,d.infiniteKi()?"Infinite Ki":"Charge Ki","ki charge");cmd(h,25,Material.IRON_SWORD,"Aerial launch","aerial launch","Arm your next hit; 15 stamina.");cmd(h,29,Material.FEATHER,"Pursue target","aerial pursue","Close in on your recent opponent; 12 stamina.");cmd(h,31,Material.FIRE_CHARGE,"Flight burst","aerial burst","15 Ki; requires active Ki flight.");cmd(h,33,Material.ANVIL,"Ground slam","aerial slam","Arm for 5 seconds; 20 stamina on airborne hit.","Both fighters must be airborne; 6s cooldown.");back(h,"main");}
  case "mastery","technique_mastery" -> masteryPage(h,d,screen.equals("technique_mastery"));
  case "admin" -> adminHome(h,p);
+ case "admin_masters" -> adminMasters(h);
  case "admin_lives" -> adminLives(h);
  case "admin_lives_confirm" -> adminLifeConfirm(h);
  case "admin_terrain" -> adminTerrain(h,p);
