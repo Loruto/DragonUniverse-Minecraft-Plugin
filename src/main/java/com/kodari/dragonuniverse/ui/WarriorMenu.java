@@ -8,6 +8,7 @@ import com.kodari.dragonuniverse.character.RacialLegacies;
 import com.kodari.dragonuniverse.combat.TechniqueProgression;
 import com.kodari.dragonuniverse.form.*;
 import com.kodari.dragonuniverse.rpg.RpgRules;
+import com.kodari.dragonuniverse.rpg.TrainingRules;
 import org.bukkit.*;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
@@ -176,6 +177,25 @@ public final class WarriorMenu implements Listener {
   if(page>0)go(h,46,Material.ARROW,"Previous page","admin_players_"+(page-1));
   if(page+1<pages)go(h,52,Material.ARROW,"Next page","admin_players_"+(page+1));
   back(h,"admin");
+ }
+ private void trainingPage(Holder h,Player p,Profile d){
+  frame(h);button(h,4,Material.BOOK,"Training disciplines",null,"TP: "+d.trainingPoints,"Recovery: "+TrainingRules.recovery(d,System.currentTimeMillis())+"s","First 10 sessions per discipline can award attributes.","Repeat sessions continue to earn XP and TP.");
+  String[] types={"meditation","gravity","weights","flight"};
+  Material[] icons={Material.AMETHYST_SHARD,Material.IRON_BLOCK,Material.IRON_INGOT,Material.FEATHER};
+  for(int row=0;row<types.length;row++){
+   String type=types[row];int slot=10+row*9;
+   button(h,slot,icons[row],type,null,"Milestones: "+TrainingRules.milestones(d,type)+"/10","Attribute: "+RpgRules.TRAINING.get(type));
+   for(var tier:TrainingRules.TIERS){
+    boolean unlocked=TrainingRules.unlocked(d,type,tier);
+    String[] lore={TrainingRules.objective(type,tier),"Level "+tier.level()+" | prior sessions "+tier.previousSessions(),"Base rewards: "+tier.xp()+" XP / "+tier.tp()+" TP",unlocked?"Click to begin":"Requirements not met"};
+    if(unlocked)cmd(h,slot+tier.number(),icons[row],tier.label(),"specialtrain "+type+" "+tier.number(),lore);
+    else button(h,slot+tier.number(),Material.GRAY_DYE,tier.label(),null,lore);
+   }
+  }
+  cmd(h,16,Material.EXPERIENCE_BOTTLE,"Claim combat challenge","training claim",d.trainingKills+"/5 kills");
+  cmd(h,25,Material.BARRIER,"Cancel session","specialtrain cancel");
+  button(h,34,Material.PAPER,"Active session",null,plugin.trainingStatus(p).isBlank()?"None":plugin.trainingStatus(p));
+  back(h,"main");
  }
  private void mainPage(Holder h,Player p,Profile d){
   frame(h);
@@ -432,7 +452,7 @@ public final class WarriorMenu implements Listener {
  case "forms" -> formPage(h,p,d);
  case "confirm_super_saiyan_4","confirm_super_saiyan_god" -> confirmPath(h,d,screen.substring(8));
  case "kaioken" -> kaiokenPage(h,d);
- case "training" -> {int k=10;for(String t:new TreeSet<>(RpgRules.TRAINING.keySet()))cmd(h,k++,Material.BOOK,t,"specialtrain "+t,"Completed: "+d.specialTraining.getOrDefault(t,0)+"/10");cmd(h,20,Material.EXPERIENCE_BOTTLE,"Claim combat training","training claim",d.trainingKills+"/5 kills");cmd(h,21,Material.IRON_BLOCK,"Gravity session","training gravity");cmd(h,22,Material.BARRIER,"Cancel session","specialtrain cancel");back(h,"main");}
+ case "training" -> trainingPage(h,p,d);
  case "story" -> storyPage(h,d);
  case "wishes" -> wishesPage(h,p);
  case "fusion" -> {go(h,20,Material.FEATHER,"Dance partner","dance");go(h,22,Material.GOLD_NUGGET,"Potara partner","potara");go(h,24,Material.LIME_DYE,"Accept invitation","accept");back(h,"main");}

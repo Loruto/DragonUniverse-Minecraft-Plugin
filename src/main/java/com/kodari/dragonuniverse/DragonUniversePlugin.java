@@ -148,6 +148,8 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     private void stopFlight(Player p){if(flying.remove(p.getUniqueId())&&p.getGameMode()!=GameMode.CREATIVE&&p.getGameMode()!=GameMode.SPECTATOR){p.setFlying(false);p.setAllowFlight(false);}}
     public void base(Player player){var p=profile(player);RacialSkills.cancel(p);p.form="base";p.kaioken=0;p.forcedGreatApe=false;attributes.form(player,p);skins.restore(player);auras.clear(player.getUniqueId());abilities.cancelCharge(player.getUniqueId());}
     public void giveGuide(Player p){guide.ensure(p);}
+    public void startGravityTraining(Player p,String[] args){rpg.specialTraining(p,args);}
+    public String trainingStatus(Player p){return rpg.trainingStatus(p);}
     public void resetCharacterSession(Player p){UUID id=p.getUniqueId();rpg.clear(p);adventures.clearCharacter(p);warriorMenu.clear(p);models.clear(p);prepareFusion(p);base(p);dash.remove(id);guardStart.remove(id);vanish.remove(id);lastAttack.remove(id);combo.remove(id);casting.remove(id);trainingHit.remove(id);instinctHit.remove(id);}
     private void ensureSurname(Player p){if(!lives.eliminated(p)&&Surnames.ensure(profile(p),java.util.concurrent.ThreadLocalRandom.current()))saveProfile(p);}
     public void refresh(Player player){var p=profile(player);p.ki=p.infiniteKi()?p.maxKi():Math.min(p.ki,p.maxKi());p.stamina=Math.min(p.stamina,p.maxStamina());attributes.apply(player,p);saveProfile(player);}
@@ -204,7 +206,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         for(Player player:Bukkit.getOnlinePlayers()){
             if(player.isDead())continue;if(lives.eliminated(player)){player.sendActionBar(Component.text("PD character data processing",NamedTextColor.RED));continue;}Player body=fusions.body(player);if(body==null)continue;var p=profile(body);if(p.race==null)continue;boolean glyph=hasPack(player)&&getConfig().getBoolean("visual.hud-icons",true);
             String health=glyph?"\uE100":"HP",ki=glyph?"\uE101":"Ki",stamina=glyph?"\uE102":"STA",power=glyph?"\uE103":"PL";
-            String charge=abilities.chargeText(body.getUniqueId());if(fusions.active(player))charge=fusions.label(player)+(charge.isEmpty()?"":" | "+charge);
+            String charge=abilities.chargeText(body.getUniqueId());if(charge.isEmpty())charge=rpg.trainingStatus(player);if(fusions.active(player))charge=fusions.label(player)+(charge.isEmpty()?"":" | "+charge);
             if(lives.mode()!=LifeRules.Mode.OFF&&hudFrame%16==0&&charge.isEmpty()){player.sendActionBar(Component.text(lives.label(player),NamedTextColor.GOLD));continue;}
             if(glyph&&getConfig().getBoolean("visual.graphical-hud",true)){
                 var H=com.kodari.dragonuniverse.visual.HudGraphics.bar(0xE120,body.getHealth(),body.getMaxHealth());
