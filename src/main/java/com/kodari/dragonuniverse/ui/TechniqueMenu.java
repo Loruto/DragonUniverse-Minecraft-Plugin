@@ -51,9 +51,11 @@ public final class TechniqueMenu implements Listener {
         var item=new ItemStack(Material.PAPER); var meta=item.getItemMeta(); meta.displayName(Component.text(NAMES.get(i))); meta.setItemModel(new NamespacedKey(plugin,id)); item.setItemMeta(meta); return item;
     }
     private String focusId(ItemStack item){return item==null||!item.hasItemMeta()?null:item.getItemMeta().getPersistentDataContainer().get(focusKey,PersistentDataType.STRING);}
+    public boolean holds(Player p,String id){return id.equals(focusId(p.getInventory().getItemInMainHand()));}
+    public boolean activeFocus(Player p){return p.hasActiveItem()&&focusId(p.getActiveItem())!=null;}
     private boolean equipped(Player p,String id){for(ItemStack item:p.getInventory().getContents())if(id.equals(focusId(item)))return true;return false;}
     private ItemStack focus(String id){var item=icon(id);var meta=item.getItemMeta();meta.getPersistentDataContainer().set(focusKey,PersistentDataType.STRING,id);meta.lore(List.of(Component.text(plugin.isChargeable(id)?"Hold right-click to charge; release to fire":"Right-click to cast")));meta.setMaxStackSize(1);item.setItemMeta(meta);if(plugin.isChargeable(id))item.setData(DataComponentTypes.CONSUMABLE,Consumable.consumable().consumeSeconds(120).animation(ItemUseAnimation.BOW).hasConsumeParticles(false).build());return item;}
-    public void upgrade(Player p){var inv=p.getInventory();for(int i=0;i<inv.getSize();i++){String id=focusId(inv.getItem(i));if(id!=null&&IDS.contains(id))inv.setItem(i,focus(id));}}
+    public void upgrade(Player p){var inv=p.getInventory();for(int i=0;i<inv.getSize();i++){String id=focusId(inv.getItem(i));if(id!=null&&IDS.contains(id)){var next=focus(id);if(!next.equals(inv.getItem(i)))inv.setItem(i,next);}}}
     @EventHandler public void click(InventoryClickEvent e){
         if(!(e.getView().getTopInventory().getHolder() instanceof Holder h))return;
         e.setCancelled(true);
@@ -68,23 +70,24 @@ public final class TechniqueMenu implements Listener {
             var inv=p.getInventory();boolean found=false;
             for(int slot=0;slot<inv.getSize();slot++)if(id.equals(focusId(inv.getItem(slot)))){inv.setItem(slot,null);found=true;}
             if(found){plugin.cancelTechniqueCharge(p);p.sendMessage("Unequipped "+NAMES.get(i));}
-            else {int empty=-1;for(int slot=0;slot<9;slot++){var item=inv.getItem(slot);if(item==null||item.getType().isAir()){empty=slot;break;}}if(empty<0){p.sendMessage("Free a hotbar slot first.");return;}inv.setItem(empty,focus(id));profile.selectedTechnique=id;plugin.saveProfile(p);p.sendMessage("Equipped "+NAMES.get(i));}
+            else {int empty=HotbarSlots.firstEmpty(slot->{var item=inv.getItem(slot);return item==null||item.getType().isAir();});if(empty<0){p.sendMessage("Free a hotbar slot first.");return;}inv.setItem(empty,focus(id));profile.selectedTechnique=id;plugin.saveProfile(p);p.sendMessage("Equipped "+NAMES.get(i));}
             open(p,profile);
         });
     }
     @EventHandler public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Holder)e.setCancelled(true);}
     @EventHandler public void use(PlayerInteractEvent e){
-        if(e.getHand()!=EquipmentSlot.HAND||(e.getAction()!=Action.RIGHT_CLICK_AIR&&e.getAction()!=Action.RIGHT_CLICK_BLOCK))return;
+        if(e.getAction()!=Action.RIGHT_CLICK_AIR&&e.getAction()!=Action.RIGHT_CLICK_BLOCK)return;
         var item=e.getItem();if(item==null||!item.hasItemMeta())return;
         String id=item.getItemMeta().getPersistentDataContainer().get(focusKey,PersistentDataType.STRING);if(id==null||!IDS.contains(id))return;
         Player p=e.getPlayer();e.setUseInteractedBlock(Event.Result.DENY);e.setUseItemInHand(Event.Result.DENY);
+        if(e.getHand()!=EquipmentSlot.HAND)return;
         if(!TechniqueProgression.unlocked(plugin.profile(p),id)||plugin.lives().eliminated(p)||plugin.fusions().legs(p))return;
         if(!plugin.isChargeable(id)){plugin.cast(p,id);return;}
         if(!item.hasData(DataComponentTypes.CONSUMABLE)){p.getInventory().setItemInMainHand(focus(id));p.sendMessage("Ability upgraded. Hold right-click again.");return;}
-        if(p.hasActiveItem()&&id.equals(focusId(p.getActiveItem())))return;
+        if(p.hasActiveItem()&&id.equals(focusId(p.getActiveItem()))){e.setUseItemInHand(Event.Result.ALLOW);return;}
         if(plugin.beginTechniqueCharge(p,id)){e.setUseItemInHand(Event.Result.ALLOW);p.startUsingItem(EquipmentSlot.HAND);}
     }
-    @EventHandler public void release(PlayerStopUsingItemEvent e){String id=focusId(e.getItem());if(id!=null)plugin.releaseTechniqueCharge(e.getPlayer(),id,e.getTicksHeldFor());}
+    @EventHandler public void release(PlayerStopUsingItemEvent e){String id=focusId(e.getItem());if(id!=null&&holds(e.getPlayer(),id))plugin.releaseTechniqueCharge(e.getPlayer(),id,e.getTicksHeldFor());}
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void switchSlot(PlayerItemHeldEvent e){plugin.cancelTechniqueCharge(e.getPlayer());}
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void swap(PlayerSwapHandItemsEvent e){plugin.cancelTechniqueCharge(e.getPlayer());}
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void openOther(InventoryOpenEvent e){if(e.getPlayer() instanceof Player p)plugin.cancelTechniqueCharge(p);}

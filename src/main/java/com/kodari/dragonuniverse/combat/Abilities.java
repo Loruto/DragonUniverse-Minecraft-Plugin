@@ -58,14 +58,14 @@ public final class Abilities {
     public void cancelCharge(UUID id){charges.remove(id);effects.clearCharge(id);}
     public boolean isChargeable(String id){var s=spec(id);return s!=null&&s.charge>0&&!id.equals("healing")&&!id.equals("energybarrier");}
     public boolean beginHeld(Player player,String id){
-        UUID owner=player.getUniqueId();if(charges.containsKey(owner))return false;
-        activate(player,id,true);return charges.containsKey(owner);
+        UUID owner=player.getUniqueId();if(charges.containsKey(owner)||!isChargeable(id))return false;
+        activate(player,id,true);Charge c=charges.get(owner);return c!=null&&c.held;
     }
     public void releaseHeld(Player player,String id,int ticks){
         UUID owner=player.getUniqueId();Charge c=charges.get(owner);
         if(c==null||!c.held||!c.spec.id.equals(id))return;
         cancelCharge(owner);
-        if(player.isDead()||player.getGameMode()==GameMode.SPECTATOR||plugin.lives().eliminated(player)||plugin.fusions().legs(player)||player.getInventory().getHeldItemSlot()!=c.slot)return;
+        if(!player.isOnline()||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||plugin.lives().eliminated(player)||plugin.fusions().legs(player)||player.getInventory().getHeldItemSlot()!=c.slot||!plugin.holdsTechnique(player,id))return;
         if(player.getWorld().getUID().equals(c.world)&&ticks>=1)launch(player,c.spec,CombatMath.chargeMultiplier((int)Math.min(ticks,tick-c.start),c.spec.charge));
     }
     public void activate(Player player,String id){activate(player,id,false);}
@@ -91,7 +91,7 @@ public final class Abilities {
         if(!TechniqueProgression.unlocked(p,s.id)||!ready(id,s)||!p.hasKi(cost)||shots.size()>=cap||shots.stream().filter(x->x.owner.equals(id)).count()>=3){player.sendMessage("Cannot release: cooldown, Ki or active-shot limit.");return;}
         p.spendKi(cost);cooldowns.computeIfAbsent(id,k->new HashMap<>()).put(s.id,tick+s.cooldown*20L);
         double power=s.damage*Stats.energy(p)*RacialSkills.energy(p,System.currentTimeMillis())*Forms.multiplier(p)*(1+p.techniqueMastery.getOrDefault(s.id,0)*.002)*factor;
-        shots.add(new Shot(player,s,power));player.playSound(player.getLocation(),"dragonuniverse:cast",1,1);player.playSound(player.getLocation(),Sound.ENTITY_BLAZE_SHOOT,.35f,1.5f);
+        shots.add(new Shot(player,s,power));player.playSound(player.getLocation(),"dragonuniverse:cast",1,1);player.playSound(player.getLocation(),"minecraft:entity.blaze.shoot",.35f,1.5f);
     }
     public String chargeText(UUID id){Struggle struggle=struggles.get(id);if(struggle!=null){double own=struggle.a.owner.equals(id)?struggle.a.power:struggle.b.power;return "CLASH "+Math.round(100*own/(struggle.a.power+struggle.b.power))+"% | /clash";}var c=charges.get(id);return c==null?"":"CHARGE "+Math.min(100,(tick-c.start)*100/c.spec.charge)+"%";}
     private void removeVisual(Shot s){if(s.visual!=null){s.visual.remove();s.visual=null;}s.lastTransform=null;s.viewers.clear();}
@@ -183,8 +183,8 @@ public final class Abilities {
         if(charges.isEmpty()&&shots.isEmpty())return;
         for(var entry:new ArrayList<>(charges.entrySet())){
             Player p=Bukkit.getPlayer(entry.getKey());Charge c=entry.getValue();
-            if(p==null||!p.isOnline()||p.isDead()||!p.getWorld().getUID().equals(c.world)||p.getGameMode()==GameMode.SPECTATOR||plugin.fusions().legs(p)){cancelCharge(entry.getKey());continue;}
-            if(c.held){if(p.getInventory().getHeldItemSlot()!=c.slot||!p.hasActiveItem()&&tick-c.start>2||tick-c.start>=600){cancelCharge(entry.getKey());if(p.hasActiveItem())p.clearActiveItem();continue;}}else if(tick-c.start>=c.spec.charge+40){cancelCharge(entry.getKey());release(p,c);continue;}
+            if(p==null||!p.isOnline()||p.isDead()||!p.getWorld().getUID().equals(c.world)||p.getGameMode()==GameMode.SPECTATOR||plugin.lives().eliminated(p)||plugin.fusions().legs(p)){cancelCharge(entry.getKey());continue;}
+            if(c.held){if(p.getInventory().getHeldItemSlot()!=c.slot||!plugin.holdsTechnique(p,c.spec.id)||!p.hasActiveItem()&&tick-c.start>2||tick-c.start>=600){plugin.cancelTechniqueCharge(p);continue;}}else if(tick-c.start>=c.spec.charge+40){cancelCharge(entry.getKey());release(p,c);continue;}
             effects.charge(p,c.spec.id,c.spec.color,EnergyVisualMath.progress(tick-c.start,c.spec.charge));
         }
         if(shots.isEmpty())return;

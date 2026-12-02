@@ -166,4 +166,27 @@ public class TransformationSkinsTest {
         skins.forget(id);
         assertEquals("BASE", skins.status(player));
     }
+
+    @Test public void temporarySkinBackendAppliesAndRestoresOriginal() throws Exception {
+        try(var bridge=mockStatic(SkinBridge.class)){
+            bridge.when(SkinBridge::available).thenReturn(true);
+            select("super_saiyan");workers.remove().run();completions.remove().run();
+            bridge.verify(()->SkinBridge.apply(eq(player),argThat(property->property.getValue().equals("Gold"))));
+            assertEquals("SKINSRESTORER PROFILE_SET super_saiyan (Gold)",skins.status(player));
+            skins.restore(player);
+            bridge.verify(()->SkinBridge.apply(eq(player),argThat(property->property.getValue().equals("original"))));
+            verify(player,never()).setPlayerProfile(any());
+            assertEquals("BASE",skins.status(player));
+        }
+    }
+    @Test public void failedTemporaryBackendFallsBackToPaper() throws Exception {
+        try(var bridge=mockStatic(SkinBridge.class)){
+            bridge.when(SkinBridge::available).thenReturn(true);
+            bridge.when(()->SkinBridge.apply(eq(player),any(ProfileProperty.class))).thenThrow(new ReflectiveOperationException("test failure"));
+            select("super_saiyan");workers.remove().run();completions.remove().run();
+            assertEquals("PAPER_FALLBACK PROFILE_SET super_saiyan (Gold)",skins.status(player));
+            verify(player).setPlayerProfile(working);
+            skins.restore(player);verify(player,times(2)).setPlayerProfile(working);
+        }
+    }
 }
