@@ -31,7 +31,7 @@ public final class WarriorMenu implements Listener {
   if(!RpgRules.validName(name)){p.sendMessage("Use /name <3-20 character name> (starts with a letter; letters, numbers, spaces, _ or -).");return;}
   if(!canCreate(p,d,race)){p.sendMessage("Character creation requires Survival, your existing race if selected, and no active combat session.");return;}
   if(CharacterCreation.finish(d,race,name,java.util.concurrent.ThreadLocalRandom.current())){
-   clear(p);plugin.refresh(p);p.sendMessage("§aCharacter created: "+d.characterName+" | "+d.race+" | Boon: "+d.trait+" | Flaw: "+d.flaw);open(p,"main");
+   clear(p);plugin.refresh(p);p.sendMessage("§aCharacter created: "+d.fullName()+" ["+d.surnameRarity+"] | "+d.race+" | Boon: "+d.trait+" | Flaw: "+d.flaw);open(p,"main");
   }
  }
  private boolean canCreate(Player p,Profile d,Profile.Race race){
@@ -63,7 +63,7 @@ public final class WarriorMenu implements Listener {
  private void characterPage(Holder h,Player p,Profile d){
   frame(h);
   if(CharacterCreation.complete(d)){
-   button(h,4,Material.PLAYER_HEAD,d.characterName.isBlank()? "Existing warrior":d.characterName,null,"Your persistent character");
+   button(h,4,Material.PLAYER_HEAD,d.characterName.isBlank()? "Existing warrior":d.fullName(),null,"Surname rarity: "+d.surnameRarity,"Your persistent character");
    button(h,20,d.race==null?Material.PLAYER_HEAD:raceIcon(d.race),"Race: "+(d.race==null?"Unassigned":CharacterCreation.card(d.race).label()),null,d.race==null?"Contact an administrator":CharacterCreation.card(d.race).passive());
    button(h,22,Material.LIME_DYE,"Boon: "+d.trait.replace('_',' '),null,"Assigned at character creation");
    button(h,24,Material.RED_DYE,"Flaw: "+d.flaw.replace('_',' '),null,"Assigned at character creation");
@@ -122,19 +122,15 @@ public final class WarriorMenu implements Listener {
  }
  private void adminLives(Holder h){
   frame(h);var system=plugin.lives();String page="admin_lives";
-  button(h,4,Material.TOTEM_OF_UNDYING,"Lives & permanent death",null,"Mode: "+system.mode(),"Life limit: "+system.limit(),"Changes apply to existing recorded deaths.","No character files are deleted.");
-  adminAction(h,11,Material.LIME_DYE,"Disable life restrictions","lives mode off",page);
-  adminAction(h,13,Material.GOLDEN_APPLE,"Enable limited lives","lives mode lives",page,"May eliminate players with existing recorded deaths.");
-  go(h,15,Material.WITHER_SKELETON_SKULL,"Review permanent death","admin_lives_confirm","One life; recorded deaths still count.");
-  int k=19;for(int n:new int[]{1,2,3,5,10,20,100})adminAction(h,k++,Material.PAPER,"Maximum lives: "+n,"lives maximum "+n,page);
-  boolean exempt=plugin.getConfig().getBoolean("lives.exempt-duels",true);
-  adminAction(h,31,Material.GOLDEN_SWORD,"Duel exemption: "+exempt,"lives duels "+(exempt?"off":"on"),page);
-  go(h,40,Material.PLAYER_HEAD,"Player management","admin_players","Revive individual players with /duadmin lives revive <player>.");
+  button(h,4,Material.TOTEM_OF_UNDYING,"Permanent death",null,"Mode: "+system.mode(),"Normal: unlimited lives. PD: one life.","PD deaths wipe character data and carried items.");
+  adminAction(h,11,Material.LIME_DYE,"Disable PD","pd off",page);
+  go(h,15,Material.WITHER_SKELETON_SKULL,"Review enabling PD","admin_lives_confirm","One life for completed characters.");
+  go(h,40,Material.PLAYER_HEAD,"Player management","admin_players","Void unfair deaths before the player starts over.","/duadmin pd void <player> <reason>");
   back(h,"admin");
  }
  private void adminLifeConfirm(Holder h){
-  frame(h);button(h,4,Material.WITHER_SKELETON_SKULL,"Confirm permanent death",null,"One life only; existing recorded deaths count.","Eliminated players become spectators.","No save data deleted; staff can revive.");
-  adminAction(h,22,Material.RED_DYE,"Enable permanent death","lives mode permadeath","admin_lives");
+  frame(h);button(h,4,Material.WITHER_SKELETON_SKULL,"Confirm permanent death",null,"One life. All Survival deaths count.","Death wipes profile, inventory and ender chest.","No extra lives or ordinary revival.");
+  adminAction(h,22,Material.RED_DYE,"Enable permanent death","pd on","admin_lives");
   back(h,"admin_lives");
  }
  private void adminTerrain(Holder h,Player p){
@@ -186,7 +182,7 @@ public final class WarriorMenu implements Listener {
   button(h,1,Material.EXPERIENCE_BOTTLE,"Level "+d.level(),null,
    "XP: "+ProgressionView.bar(Stats.xpIntoLevel(d.xp),Stats.xpForNext(d.xp)),
    "Attribute points: "+d.points);
-  button(h,4,Material.NETHER_STAR,d.characterName,null,
+  button(h,4,Material.NETHER_STAR,d.fullName(),null,
    "Race: "+CharacterCreation.card(d.race).label(),"Base power: "+(long)d.power(),
    "Active: "+Kaioken.label(d),"Power release: "+d.release+"%",plugin.lives().label(p));
   button(h,7,Material.GLOWSTONE_DUST,"Energy reserves",null,
@@ -452,7 +448,7 @@ public final class WarriorMenu implements Listener {
  case "admin_terrain_abilities" -> adminTerrainAbilities(h);
  case "admin_performance" -> {int k=20;for(String quality:List.of("low","balanced","high"))button(h,k++,Material.REDSTONE,quality,q->{var c=plugin.getConfig();int interval=quality.equals("low")?20:quality.equals("high")?4:8;c.set("visual.aura-interval",interval);c.set("visual.aura-particles",quality.equals("low")?2:quality.equals("high")?6:4);c.set("combat.trail-interval",quality.equals("low")?3:quality.equals("high")?1:2);c.set("combat.max-shots",quality.equals("low")?16:quality.equals("high")?48:24);plugin.saveConfig();plugin.getLogger().info("Admin "+q.getName()+": performance preset "+quality);open(q,"admin_performance");});back(h,"admin");}
  case "admin_players" -> adminPlayers(h,0);
- default -> {if(screen.startsWith("admin_players_")){try{adminPlayers(h,Integer.parseInt(screen.substring("admin_players_".length())));}catch(NumberFormatException ex){return;}}else if(screen.startsWith("admin_target_")){String name=screen.substring("admin_target_".length());if(Bukkit.getPlayerExact(name)==null)return;cmd(h,10,Material.BOOK,"Inspect","duadmin inspect "+name);cmd(h,11,Material.GOLDEN_APPLE,"Restore","duadmin restore "+name);cmd(h,12,Material.EXPERIENCE_BOTTLE,"Give 100 XP","duadmin xp "+name+" 100");cmd(h,13,Material.NETHER_STAR,"Give 10 points","duadmin points "+name+" 10");int k=0;int[] slots={14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,41,42,43};for(String f:new TreeSet<>(Forms.ALL.keySet()))cmd(h,slots[k++],Material.BLAZE_POWDER,"Force "+ProgressionView.label(f),"duadmin transform "+name+" "+f);cmd(h,40,Material.MILK_BUCKET,"Force base","duadmin transform "+name+" base");cmd(h,46,Material.TOTEM_OF_UNDYING,"Restore all lives","duadmin lives revive "+name);back(h,"admin_players");}else return;}
+ default -> {if(screen.startsWith("admin_players_")){try{adminPlayers(h,Integer.parseInt(screen.substring("admin_players_".length())));}catch(NumberFormatException ex){return;}}else if(screen.startsWith("admin_target_")){String name=screen.substring("admin_target_".length());if(Bukkit.getPlayerExact(name)==null)return;cmd(h,10,Material.BOOK,"Inspect","duadmin inspect "+name);cmd(h,11,Material.GOLDEN_APPLE,"Restore","duadmin restore "+name);cmd(h,12,Material.EXPERIENCE_BOTTLE,"Give 100 XP","duadmin xp "+name+" 100");cmd(h,13,Material.NETHER_STAR,"Give 10 points","duadmin points "+name+" 10");int k=0;int[] slots={14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,41,42,43};for(String f:new TreeSet<>(Forms.ALL.keySet()))cmd(h,slots[k++],Material.BLAZE_POWDER,"Force "+ProgressionView.label(f),"duadmin transform "+name+" "+f);cmd(h,40,Material.MILK_BUCKET,"Force base","duadmin transform "+name+" base");button(h,46,Material.PAPER,"Void unfair death",null,"/duadmin pd void "+name+" <reason>","Only before the player accepts a fresh character.");back(h,"admin_players");}else return;}
  }
  p.openInventory(h.inventory);
  }

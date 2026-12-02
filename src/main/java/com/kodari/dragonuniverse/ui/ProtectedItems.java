@@ -18,7 +18,9 @@ import java.util.Iterator;
 /** Retain genuine custom items, not ordinary renamed vanilla items. */
 public final class ProtectedItems implements Listener {
     private final NamespacedKey guide, focus, gear, scouter, potara;
+    private final DragonUniversePlugin plugin;
     public ProtectedItems(DragonUniversePlugin plugin) {
+        this.plugin=plugin;
         String namespace = plugin.getName().toLowerCase(java.util.Locale.ROOT);
         guide = new NamespacedKey(namespace, "warrior_guide");
         focus = new NamespacedKey(namespace, "technique_focus");
@@ -79,6 +81,7 @@ public final class ProtectedItems implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void death(PlayerDeathEvent event) {
+        if(plugin.lives()!=null&&plugin.lives().eliminated(event.getEntity())){event.setKeepInventory(false);event.getDrops().clear();event.getItemsToKeep().clear();return;}
         if (!event.getKeepInventory()) retain(event.getDrops(), event.getItemsToKeep());
     }
 }

@@ -18,7 +18,7 @@ public final class RpgRules {
  public static final List<String> FLAWS=List.of("slow_learner","fragile","poor_control","reckless","slow_recovery","low_reserves");
  public static final Map<String,Profile.Stat> TRAINING=Map.of("meditation",Profile.Stat.KI_CONTROL,"gravity",Profile.Stat.ENDURANCE,"weights",Profile.Stat.STRENGTH,"flight",Profile.Stat.AGILITY);
  public static boolean validName(String s){return s!=null&&s.matches("[A-Za-z][A-Za-z0-9 _-]{2,19}");}
- public static boolean create(Profile p,String name,Random random){if(p.race==null||!p.trait.isEmpty()||!validName(name))return false;p.characterName=name;p.trait=TRAITS.get(random.nextInt(TRAITS.size()));p.flaw=FLAWS.get(random.nextInt(FLAWS.size()));return true;}
+ public static boolean create(Profile p,String name,Random random){if(p.race==null||!p.trait.isEmpty()||!validName(name))return false;p.characterName=name;p.trait=TRAITS.get(random.nextInt(TRAITS.size()));p.flaw=FLAWS.get(random.nextInt(FLAWS.size()));com.kodari.dragonuniverse.character.Surnames.ensure(p,random);return true;}
  public static Stage stage(Profile p){return p.campaignStage>=0&&p.campaignStage<STAGES.size()?STAGES.get(p.campaignStage):null;}
  public static boolean ready(Profile p){Stage s=stage(p);return s!=null&&p.race!=null&&p.level()>=s.level&&p.campaignKills>=s.kills;}
  public static void kill(Profile p){Stage s=stage(p);if(s!=null)p.campaignKills=Math.min(s.kills,p.campaignKills+1);}
