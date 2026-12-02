@@ -79,7 +79,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         for (Player player : Bukkit.getOnlinePlayers()) {
             attributes.apply(player, profile(player));
             offerPack(player);
-            ensureSurname(player);if(!lives.eliminated(player))guide.ensure(player);lives.reconcile(player);
+            lives.reconcile(player);ensureSurname(player);if(!lives.eliminated(player))guide.ensure(player);
         }
         getServer().getScheduler().runTaskTimer(this,this::tick,20,20);
         getServer().getScheduler().runTaskTimer(this,abilities::tick,1,1);
@@ -144,7 +144,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     private void stopFlight(Player p){if(flying.remove(p.getUniqueId())&&p.getGameMode()!=GameMode.CREATIVE&&p.getGameMode()!=GameMode.SPECTATOR){p.setFlying(false);p.setAllowFlight(false);}}
     public void base(Player player){var p=profile(player);RacialSkills.cancel(p);p.form="base";p.kaioken=0;p.forcedGreatApe=false;attributes.form(player,p);skins.restore(player);auras.clear(player.getUniqueId());abilities.cancelCharge(player.getUniqueId());}
     public void giveGuide(Player p){guide.ensure(p);}
-    public void resetCharacterSession(Player p){UUID id=p.getUniqueId();warriorMenu.clear(p);models.clear(p);prepareFusion(p);base(p);dash.remove(id);guardStart.remove(id);vanish.remove(id);lastAttack.remove(id);combo.remove(id);casting.remove(id);trainingHit.remove(id);instinctHit.remove(id);}
+    public void resetCharacterSession(Player p){UUID id=p.getUniqueId();rpg.clear(p);adventures.clearCharacter(p);warriorMenu.clear(p);models.clear(p);prepareFusion(p);base(p);dash.remove(id);guardStart.remove(id);vanish.remove(id);lastAttack.remove(id);combo.remove(id);casting.remove(id);trainingHit.remove(id);instinctHit.remove(id);}
     private void ensureSurname(Player p){if(!lives.eliminated(p)&&Surnames.ensure(profile(p),java.util.concurrent.ThreadLocalRandom.current()))saveProfile(p);}
     public void refresh(Player player){var p=profile(player);p.ki=p.infiniteKi()?p.maxKi():Math.min(p.ki,p.maxKi());p.stamina=Math.min(p.stamina,p.maxStamina());attributes.apply(player,p);saveProfile(player);}
     public boolean isCampaignBoss(Entity e){return rpg!=null&&rpg.owner(e)!=null;}
@@ -198,7 +198,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     private void hud(){
         hudFrame++;
         for(Player player:Bukkit.getOnlinePlayers()){
-            if(player.isDead())continue;if(lives.eliminated(player)){player.sendActionBar(Component.text("PD death pending | /pd fresh",NamedTextColor.RED));continue;}Player body=fusions.body(player);if(body==null)continue;var p=profile(body);if(p.race==null)continue;boolean glyph=hasPack(player)&&getConfig().getBoolean("visual.hud-icons",true);
+            if(player.isDead())continue;if(lives.eliminated(player)){player.sendActionBar(Component.text("PD character data processing",NamedTextColor.RED));continue;}Player body=fusions.body(player);if(body==null)continue;var p=profile(body);if(p.race==null)continue;boolean glyph=hasPack(player)&&getConfig().getBoolean("visual.hud-icons",true);
             String health=glyph?"\uE100":"HP",ki=glyph?"\uE101":"Ki",stamina=glyph?"\uE102":"STA",power=glyph?"\uE103":"PL";
             String charge=abilities.chargeText(body.getUniqueId());if(fusions.active(player))charge=fusions.label(player)+(charge.isEmpty()?"":" | "+charge);
             if(lives.mode()!=LifeRules.Mode.OFF&&hudFrame%16==0&&charge.isEmpty()){player.sendActionBar(Component.text(lives.label(player),NamedTextColor.GOLD));continue;}
@@ -233,8 +233,8 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     @EventHandler public void quit(PlayerQuitEvent e){var p=e.getPlayer();var id=p.getUniqueId();warriorMenu.clear(p);models.clear(p);models.forgetViewer(p);base(p);skins.forget(id);stopFlight(p);charging.remove(id);dash.remove(id);guardStart.remove(id);vanish.remove(id);lastAttack.remove(id);combo.remove(id);casting.remove(id);abilities.clear(id);auras.clear(id);packRequests.remove(id);trainingHit.remove(id);instinctHit.remove(id);try{store.unload(id);}catch(IOException ex){getLogger().warning(ex.getMessage());}}
     @EventHandler public void death(PlayerDeathEvent e){var p=e.getEntity();models.clear(p);base(p);charging.remove(p.getUniqueId());stopFlight(p);combo.remove(p.getUniqueId());abilities.clear(p.getUniqueId());auras.clear(p.getUniqueId());}
     @EventHandler public void sneak(PlayerToggleSneakEvent e){if(e.isSneaking())guardStart.put(e.getPlayer().getUniqueId(),System.currentTimeMillis());else guardStart.remove(e.getPlayer().getUniqueId());}
-    @EventHandler public void respawn(PlayerRespawnEvent e){getServer().getScheduler().runTask(this,()->{if(e.getPlayer().isOnline()){attributes.apply(e.getPlayer(),profile(e.getPlayer()));if(!lives.eliminated(e.getPlayer()))guide.ensure(e.getPlayer());lives.reconcile(e.getPlayer());}});}
-    @EventHandler public void join(PlayerJoinEvent e){attributes.apply(e.getPlayer(),profile(e.getPlayer()));if(profile(e.getPlayer()).race==null || profile(e.getPlayer()).characterName.isBlank())e.getPlayer().sendMessage("§6DragonUniverse §7» §fType /createcharacter to create your character.");offerPack(e.getPlayer());ensureSurname(e.getPlayer());if(!lives.eliminated(e.getPlayer()))guide.ensure(e.getPlayer());lives.reconcile(e.getPlayer());}
+    @EventHandler public void respawn(PlayerRespawnEvent e){getServer().getScheduler().runTask(this,()->{if(e.getPlayer().isOnline()){lives.reconcile(e.getPlayer());attributes.apply(e.getPlayer(),profile(e.getPlayer()));if(!lives.eliminated(e.getPlayer()))guide.ensure(e.getPlayer());}});}
+    @EventHandler public void join(PlayerJoinEvent e){lives.reconcile(e.getPlayer());attributes.apply(e.getPlayer(),profile(e.getPlayer()));if(profile(e.getPlayer()).race==null || profile(e.getPlayer()).characterName.isBlank())e.getPlayer().sendMessage("§6DragonUniverse §7» §fType /createcharacter to create your character.");offerPack(e.getPlayer());ensureSurname(e.getPlayer());if(!lives.eliminated(e.getPlayer()))guide.ensure(e.getPlayer());}
     @EventHandler public void kill(EntityDeathEvent e){Player killer=e.getEntity().getKiller();if(isCampaignBoss(e.getEntity())||killer==null||killer.getGameMode()!=GameMode.SURVIVAL||!(e.getEntity() instanceof Monster))return;if(fusions.active(killer)){fusions.reward(killer);return;}var p=profile(killer);if(p.race!=null){int old=p.level();p.reward(25);if(p.level()>old)killer.sendMessage("Level "+p.level()+"! +"+(3*(p.level()-old))+" attribute points.");trainActive(killer,5);}}
     @EventHandler(ignoreCancelled=true,priority=EventPriority.HIGH) public void combat(EntityDamageByEntityEvent e){
         long now=System.currentTimeMillis();
@@ -282,9 +282,8 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     }
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         if(!(sender instanceof Player player)){sender.sendMessage("Players only.");return true;}UUID id=player.getUniqueId();var p=profile(player);String cmd=command.getName(),a=args.length==0?"":args[0].toLowerCase(Locale.ROOT);
-        if(cmd.equals("pd")||cmd.equals("lives")){if(cmd.equals("pd")&&a.equals("fresh")){if(lives.fresh(player))warriorMenu.open(player,"character");else player.sendMessage("No pending PD death or wipe unavailable.");}else player.sendMessage(lives.label(player));return true;}
-        if(cmd.equals("createcharacter")&&lives.eliminated(player)){player.sendMessage("Confirm your fresh start with /pd fresh. This permanently ends the staff void window.");return true;}
-        if(!lives.allowed(player,cmd)){player.sendMessage("PD death pending. /pd fresh");return true;}
+        if(cmd.equals("pd")||cmd.equals("lives")){player.sendMessage(lives.label(player));return true;}
+        if(!lives.allowed(player,cmd)){player.sendMessage("Character data is being processed.");return true;}
         if(cmd.equals("racial")){if(a.equals("skill"))useRacialSkill(player);else if(a.equals("legacy"))warriorMenu.open(player,"racial_legacy");else warriorMenu.open(player,"racial");return true;}
         if(cmd.equals("tutorial")){guide.open(player);return true;}
         if(cmd.equals("createcharacter")){warriorMenu.open(player,"character");return true;}

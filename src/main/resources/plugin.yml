@@ -4,8 +4,8 @@ main: com.kodari.dragonuniverse.DragonUniversePlugin
 api-version: '26.3'
 commands:
   pd:
-    description: Check permanent death status or accept a fresh character
-    usage: /pd [fresh]
+    description: Check permanent death status
+    usage: /pd
     aliases: [lives]
   racial:
     description: Open permanent racial advancement or activate your racial skill
