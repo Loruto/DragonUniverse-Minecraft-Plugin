@@ -5,7 +5,7 @@ api-version: '26.3'
 commands:
   racial:
     description: Open permanent racial advancement or activate your racial skill
-    usage: /racial [skill]
+    usage: /racial [skill|legacy]
   tutorial:
     description: Open the DragonUniverse warrior guide
     aliases: [duguide]

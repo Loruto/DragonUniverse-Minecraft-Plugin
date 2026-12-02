@@ -4,6 +4,7 @@ import com.kodari.dragonuniverse.character.Profile;
 import com.kodari.dragonuniverse.character.Stats;
 import com.kodari.dragonuniverse.character.RaceProgression;
 import com.kodari.dragonuniverse.character.RacialSkills;
+import com.kodari.dragonuniverse.character.RacialLegacies;
 import com.kodari.dragonuniverse.combat.TechniqueProgression;
 import com.kodari.dragonuniverse.form.*;
 import com.kodari.dragonuniverse.rpg.RpgRules;
@@ -191,7 +192,7 @@ public final class WarriorMenu implements Listener {
   go(h,38,Material.NETHER_STAR,"Racial advancement","racial","Rank "+RaceProgression.rank(d)+"/3","Spend earned training points.");
   var objective=DashboardView.next(d);
   go(h,29,Material.COMPASS,"Next objective","progression",objective.title(),objective.detail());
-  cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","20 tutorial pages; available without the pack");icon(h,31,"menu_guide");
+  cmd(h,31,Material.WRITTEN_BOOK,"Warrior guide","tutorial","21 tutorial pages; available without the pack");icon(h,31,"menu_guide");
   button(h,33,Material.PAPER,"Visual status",null,h.menuArt?"Beta 13 menu art available":h.packed?"Existing pack models active":"Vanilla icons active","Install the matching pack for models and HUD art.");
   if(p.hasPermission("dragonuniverse.admin")){go(h,40,Material.COMMAND_BLOCK,"Administration","admin");icon(h,40,"menu_admin");}
   button(h,49,Material.BARRIER,"Close",Player::closeInventory);
@@ -239,8 +240,29 @@ public final class WarriorMenu implements Listener {
    "Cooldown after use: "+skill.cooldown()+" seconds");
   go(h,30,Material.BOOK,"Training","training","Earn training points and complete racial trials.");
   go(h,32,Material.BLAZE_POWDER,"Transformations","forms","Racial ranks do not replace form mastery.");
+  if(RacialLegacies.supported(race))go(h,40,Material.NETHER_STAR,race==Profile.Race.NAMEKIAN?"Assimilation":"Absorption","racial_legacy","Completed: "+RacialLegacies.count(d)+"/3");
   go(h,46,Material.EXPERIENCE_BOTTLE,"Progression","progression");
   back(h,"main");
+ }
+ private void racialLegacyPage(Holder h,Player p,Profile d){
+  frame(h);var race=d.race;
+  if(!RacialLegacies.supported(race)){button(h,22,Material.GRAY_DYE,"Not available for your race",null);back(h,"racial");return;}
+  boolean namekian=race==Profile.Race.NAMEKIAN,near=!namekian||plugin.adventures().nearMaster(p);
+  button(h,4,Material.NETHER_STAR,namekian?"Namekian assimilation":"Majin absorption",null,
+    "Permanent legacy progress: "+RacialLegacies.count(d)+"/3","No player or live entity is consumed.",
+    namekian?"Requires a nearby martial arts master.":"Claim echoes of defeated campaign bosses.");
+  int[] slots={20,22,24};int i=0;
+  for(var step:RacialLegacies.steps(race)){
+   int n=++i;boolean owned=RacialLegacies.count(d)>=n,ready=RacialLegacies.eligible(d,step)&&near;
+   var lore=new ArrayList<String>();lore.add(owned?"CLAIMED":ready?"AVAILABLE":"LOCKED");
+   lore.add(step.benefit());lore.add("Level "+d.level()+"/"+step.level());lore.add("Racial rank "+RaceProgression.rank(d)+"/"+step.rank());lore.add("TP "+d.trainingPoints+"/"+step.cost());
+   if(namekian){lore.add("Meditation sessions: "+d.specialTraining.getOrDefault("meditation",0)+"/"+step.meditation());lore.add(near?"Mentor nearby":"Visit a martial arts master");}
+   else lore.add("Defeat "+RacialLegacies.bossRequirement(step)+" in your campaign.");
+   lore.add("Base form without Kaioken; bonuses pause during fusion.");
+   button(h,slots[n-1],owned?Material.LIME_DYE:ready?Material.GOLD_INGOT:Material.GRAY_DYE,step.name(),
+    ready?q->{plugin.claimRacialLegacy(q,race,n);open(q,"racial_legacy");}:null,lore.toArray(String[]::new));
+  }
+  go(h,31,Material.BOOK,namekian?"Training":"Story campaign",namekian?"training":"story");back(h,"racial");
  }
  private void progressionPage(Holder h,Profile d){
   frame(h);
@@ -392,6 +414,7 @@ public final class WarriorMenu implements Listener {
  case "character" -> characterPage(h,p,d);
  case "progression" -> progressionPage(h,d);
  case "racial" -> racialPage(h,p,d);
+ case "racial_legacy" -> racialLegacyPage(h,p,d);
  case "forms" -> formPage(h,p,d);
  case "confirm_super_saiyan_4","confirm_super_saiyan_god" -> confirmPath(h,d,screen.substring(8));
  case "kaioken" -> kaiokenPage(h,d);
