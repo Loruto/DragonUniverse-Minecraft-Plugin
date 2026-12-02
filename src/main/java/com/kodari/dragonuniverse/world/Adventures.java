@@ -81,7 +81,8 @@ public final class Adventures implements Listener {
  private void finish(Duel d,String why){finish(d,why,null);}
  private void finish(Duel d,String why,UUID winner){if(duels.get(d.a)!=d)return;duels.remove(d.a);duels.remove(d.b);for(UUID id:List.of(d.a,d.b)){Player p=Bukkit.getPlayer(id);if(p!=null&&!p.isDead()){plugin.prepareFusion(p);p.teleport(id.equals(d.a)?d.fromA:d.fromB);p.sendMessage("Duel ended: "+why);}}if(bracketDuel==d){bracketDuel=null;if(bracket!=null){bracket.resolve(winner);nextMatchAt=seconds+5;}}}
  @EventHandler public void quit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();clearDuelInvites(id);zenkaiPending.remove(id);gravity.remove(id);dodge.remove(id);Duel d=duels.get(id);entrants.remove(id);if(d!=null)finish(d,"disconnect",id.equals(d.a)?d.b:d.a);}
- @EventHandler public void death(PlayerDeathEvent e){UUID id=e.getEntity().getUniqueId();clearDuelInvites(id);zenkaiPending.remove(id);gravity.remove(id);Duel d=duels.get(id);if(d!=null)finish(d,"death",id.equals(d.a)?d.b:d.a);}
+ public void clearCharacter(Player p){UUID id=p.getUniqueId();clearDuelInvites(id);zenkaiPending.remove(id);gravity.remove(id);Duel d=duels.get(id);if(d!=null)finish(d,"character reset",id.equals(d.a)?d.b:d.a);}
+ @EventHandler public void death(PlayerDeathEvent e){clearCharacter(e.getEntity());}
  public boolean inDuel(Player p){return duels.containsKey(p.getUniqueId());}
  private UUID opponent(UUID id){Duel d=duels.get(id);return d==null?null:id.equals(d.a)?d.b:d.a;}
  public boolean canInteractCombat(UUID a,UUID b){return CombatIsolation.permits(a,opponent(a),b,opponent(b));}

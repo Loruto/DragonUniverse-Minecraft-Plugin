@@ -13,16 +13,17 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 
-/** Durable pending-death journal. A void is possible only before the new character is accepted. */
+/** Pending operations are durable and replayed before gameplay resumes, even after restart. */
 public final class LifeSystem implements Listener {
     private final DragonUniversePlugin plugin;
     private final ProfileStore store;
     private final Path folder;
-    private final Set<UUID> pending=new HashSet<>(), cleaned=new HashSet<>();
+    private final PdArchive archives;
+    private final Set<UUID> pending=new HashSet<>(), finishing=new HashSet<>();
     public LifeSystem(DragonUniversePlugin plugin,ProfileStore store){
         this.plugin=plugin;this.store=store;folder=plugin.getDataFolder().toPath().resolve("pending-pd");
         try{
-            Files.createDirectories(folder);
+            Files.createDirectories(folder);archives=new PdArchive(plugin.getDataFolder().toPath().resolve("pd-archives"));
             try(var paths=Files.list(folder)){paths.filter(f->f.getFileName().toString().endsWith(".yml")).forEach(f->{
                 try{pending.add(UUID.fromString(f.getFileName().toString().replace(".yml","")));}catch(IllegalArgumentException ignored){}
             });}
@@ -30,9 +31,9 @@ public final class LifeSystem implements Listener {
     }
     public LifeRules.Mode mode(){return plugin.getConfig().getBoolean("permanent-death.enabled",false)?LifeRules.Mode.PERMADEATH:LifeRules.Mode.OFF;}
     public boolean eliminated(Player p){return pending.contains(p.getUniqueId());}
-    public String label(Player p){return eliminated(p)?"PD death pending | /pd fresh":mode()==LifeRules.Mode.OFF?"PD OFF | Unlimited lives":"PD ON | 1 life";}
+    public String label(Player p){return eliminated(p)?"PD character data processing":mode()==LifeRules.Mode.OFF?"PD OFF | Unlimited lives":"PD ON | 1 life";}
     public boolean allowed(Player p,String cmd){
-        return !eliminated(p)||Set.of("pd","lives","createcharacter").contains(cmd)||cmd.equals("duadmin")&&p.hasPermission("dragonuniverse.admin");
+        return !eliminated(p)||Set.of("pd","lives").contains(cmd)||cmd.equals("duadmin")&&p.hasPermission("dragonuniverse.admin");
     }
     private Path file(UUID id){return folder.resolve(id+".yml");}
     private static List<ItemStack> copy(ItemStack[] items){var list=new ArrayList<ItemStack>();for(var item:items)list.add(item==null?null:item.clone());return list;}
@@ -42,14 +43,21 @@ public final class LifeSystem implements Listener {
         for(int i=0;i<size;i++){Object item=list.get(i);if(item!=null&&!(item instanceof ItemStack))throw new IOException("Invalid item");result[i]=item==null?null:((ItemStack)item).clone();}
         return result;
     }
-    private void write(UUID id,YamlConfiguration y)throws IOException{
-        Path temp=folder.resolve(id+".tmp");y.save(temp.toFile());
-        try{Files.move(temp,file(id),StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException ex){Files.move(temp,file(id));}
+    private static void write(Path path,YamlConfiguration y)throws IOException{
+        Files.createDirectories(path.getParent());Path temp=path.resolveSibling(path.getFileName()+".tmp");y.save(temp.toFile());
+        try(var channel=java.nio.channels.FileChannel.open(temp,StandardOpenOption.WRITE)){channel.force(true);}
+        PdArchive.move(temp,path,true);
     }
-    private YamlConfiguration read(UUID id)throws IOException{
+    private static YamlConfiguration read(Path path)throws IOException{
         var y=new YamlConfiguration();
-        try{y.load(file(id).toFile());}catch(org.bukkit.configuration.InvalidConfigurationException ex){throw new IOException(ex);}
+        try{y.load(path.toFile());}catch(org.bukkit.configuration.InvalidConfigurationException ex){throw new IOException(ex);}
         return y;
+    }
+    private String archive(UUID id,YamlConfiguration y)throws IOException{
+        String key=y.getString("archive-id");if(!PdArchive.valid(key)){key=PdArchive.id(y.getLong("time",System.currentTimeMillis()));y.set("archive-id",key);write(file(id),y);}
+        Path dest=archives.path(id,key,false);
+        if(!Files.exists(dest)&&!Files.exists(archives.path(id,key,true)))write(dest,y);
+        return key;
     }
     private void clearInventory(Player p){
         p.closeInventory();p.getInventory().clear();p.getEnderChest().clear();p.setItemOnCursor(null);
@@ -58,6 +66,7 @@ public final class LifeSystem implements Listener {
         for(var effect:p.getActivePotionEffects())p.removePotionEffect(effect.getType());
     }
     private void reset(Player p)throws IOException{
+        if(plugin.fusions().active(p))plugin.fusions().end(p,"PD character rollback");
         plugin.resetCharacterSession(p);clearInventory(p);
         store.replace(p.getUniqueId(),new Profile());plugin.applyAttributes(p);
         if(!p.isDead())p.setHealth(p.getMaxHealth());
@@ -70,49 +79,94 @@ public final class LifeSystem implements Listener {
         try{
             var y=new YamlConfiguration();y.set("profile",store.snapshot(id));y.set("inventory",copy(p.getInventory().getContents()));
             y.set("ender",copy(p.getEnderChest().getContents()));y.set("cursor",p.getItemOnCursor());
-            y.set("level",p.getLevel());y.set("exp",p.getExp());y.set("total-exp",p.getTotalExperience());y.set("time",System.currentTimeMillis());
-            write(id,y);pending.add(id);
-            // Do not emit any of the archived items into the world.
+            long now=System.currentTimeMillis();y.set("archive-id",PdArchive.id(now));y.set("time",now);y.set("player-name",p.getName());y.set("character-name",plugin.profile(p).fullName());y.set("operation","wipe");
+            y.set("level",p.getLevel());y.set("exp",p.getExp());y.set("total-exp",p.getTotalExperience());
+            write(file(id),y);pending.add(id);
             e.setKeepInventory(false);e.getDrops().clear();e.getItemsToKeep().clear();e.setDroppedExp(0);
             e.setKeepLevel(false);e.setNewExp(0);e.setNewLevel(0);e.setNewTotalExp(0);
-            p.sendMessage("§cPD death recorded. Your character is being wiped. /pd fresh to start again, or ask staff to void an unfair death before starting over.");
+            p.sendMessage("§cPD death recorded. Your character will be wiped upon respawn. Staff may void an unfair death later.");
         }catch(IOException|RuntimeException ex){
             plugin.getLogger().severe("PD snapshot failed for "+id+": "+ex.getMessage());
             p.sendMessage("§cPD snapshot failed; staff must review this death.");
         }
     }
+    private void survival(Player p){
+        UUID id=p.getUniqueId();finishing.add(id);
+        try{p.setGameMode(GameMode.SURVIVAL);}finally{finishing.remove(id);}
+        if(p.getGameMode()!=GameMode.SURVIVAL)throw new IllegalStateException("Survival transition rejected");
+    }
     public void reconcile(Player p){
         UUID id=p.getUniqueId();if(!pending.contains(id)||!p.isOnline()||p.isDead())return;
-        if(!cleaned.contains(id)){
-            try{reset(p);cleaned.add(id);}catch(IOException|RuntimeException ex){plugin.getLogger().severe("PD wipe pending for "+id+": "+ex.getMessage());}
+        try{
+            var y=read(file(id));
+            if(y.getString("operation","wipe").equals("void")){
+                restore(p,y);survival(p);p.saveData();
+                archives.consume(id,y.getString("archive-id"));
+                Files.delete(file(id));pending.remove(id);
+                p.sendMessage("§aStaff voided your PD death. Your original character replaced your current character.");
+            }else{
+                archive(id,y);reset(p);survival(p);p.teleport(p.getWorld().getSpawnLocation());p.saveData();
+                Files.delete(file(id));pending.remove(id);
+                plugin.giveGuide(p);
+                p.sendMessage("§aCharacter wiped. Use /createcharacter to start again. Staff can still void the previous death.");
+            }
+        }catch(IOException|RuntimeException ex){
+            if(pending.contains(id)&&p.getGameMode()!=GameMode.SPECTATOR)p.setGameMode(GameMode.SPECTATOR);
+            plugin.getLogger().severe("PD operation failed for "+id+": "+ex.getMessage());
         }
-        if(p.getGameMode()!=GameMode.SPECTATOR)p.setGameMode(GameMode.SPECTATOR);
     }
     public void reconcileAll(){for(Player p:Bukkit.getOnlinePlayers())reconcile(p);}
-    public boolean fresh(Player p){
-        UUID id=p.getUniqueId();if(!pending.contains(id)||p.isDead()||!p.isOnline())return false;
-        try{
-            reset(p);Files.delete(file(id));pending.remove(id);cleaned.remove(id);
-            p.setGameMode(GameMode.SURVIVAL);p.teleport(p.getWorld().getSpawnLocation());p.saveData();
-            plugin.giveGuide(p);p.sendMessage("§aFresh character. Choose your race and first name. Your old character cannot be voided now.");return true;
-        }catch(IOException|RuntimeException ex){cleaned.remove(id);plugin.getLogger().severe("PD fresh failed for "+id+": "+ex.getMessage());return false;}
+    private void restore(Player p,YamlConfiguration y)throws IOException{
+        UUID id=p.getUniqueId();String snapshot=y.getString("profile");
+        if(snapshot==null||snapshot.isBlank())throw new IOException("Missing profile snapshot");
+        var check=new YamlConfiguration();
+        try{check.loadFromString(snapshot);}catch(org.bukkit.configuration.InvalidConfigurationException ex){throw new IOException(ex);}
+        if(check.getString("race","").isBlank()||check.getString("character-name","").isBlank())throw new IOException("Incomplete profile");
+        ItemStack[] inventory=items(y,"inventory",p.getInventory().getSize()),ender=items(y,"ender",p.getEnderChest().getSize());
+        reset(p);store.restore(id,snapshot);plugin.applyAttributes(p);
+        p.getInventory().setContents(inventory);p.getEnderChest().setContents(ender);p.setItemOnCursor(y.getItemStack("cursor"));
+        p.setLevel(Math.max(0,y.getInt("level")));p.setExp((float)Math.max(0,Math.min(1,y.getDouble("exp"))));p.setTotalExperience(Math.max(0,y.getInt("total-exp")));
+        p.setHealth(p.getMaxHealth());
     }
-    public boolean voidDeath(Player p){
-        UUID id=p.getUniqueId();if(!pending.contains(id)||p.isDead()||!p.isOnline())return false;
+    public UUID resolve(String name){
+        try{return UUID.fromString(name);}catch(IllegalArgumentException ignored){}
+        Player online=Bukkit.getPlayerExact(name);if(online!=null)return online.getUniqueId();
+        UUID match=null;
+        for(OfflinePlayer p:Bukkit.getOfflinePlayers())if(p.getName()!=null&&p.getName().equalsIgnoreCase(name)){
+            if(match!=null&&!match.equals(p.getUniqueId()))return null;match=p.getUniqueId();
+        }
+        return match;
+    }
+    public String history(UUID id){
         try{
-            var y=read(id);String snapshot=y.getString("profile");if(snapshot==null)throw new IOException("Missing profile snapshot");
-            ItemStack[] inventory=items(y,"inventory",p.getInventory().getSize()),ender=items(y,"ender",p.getEnderChest().getSize());
-            reset(p);store.restore(id,snapshot);plugin.applyAttributes(p);
-            p.getInventory().setContents(inventory);p.getEnderChest().setContents(ender);p.setItemOnCursor(y.getItemStack("cursor"));
-            p.setLevel(Math.max(0,y.getInt("level")));p.setExp((float)Math.max(0,Math.min(1,y.getDouble("exp"))));p.setTotalExperience(Math.max(0,y.getInt("total-exp")));
-            p.setHealth(p.getMaxHealth());p.saveData();
-            Files.delete(file(id));pending.remove(id);cleaned.remove(id);p.setGameMode(GameMode.SURVIVAL);p.saveData();
-            p.sendMessage("§aStaff voided your PD death. Your original character and carried items are restored.");return true;
-        }catch(IOException|RuntimeException ex){cleaned.remove(id);plugin.getLogger().severe("PD void failed for "+id+": "+ex.getMessage());return false;}
+            if(pending.contains(id)){var y=read(file(id));return "Pending "+y.getString("operation","wipe")+" | "+y.getString("character-name","Previous character")+" | "+new Date(y.getLong("time"));}
+            var latest=archives.latest(id);if(latest.isEmpty())return "No archived PD death.";
+            var r=latest.get();var y=read(r.path());return r.id()+" | "+y.getString("character-name","Previous character")+" | "+new Date(y.getLong("time"))+" | "+(r.consumed()?"VOIDED":"VOIDABLE");
+        }catch(IOException ex){return "Cannot read PD archive: "+ex.getMessage();}
+    }
+    public enum VoidResult { NONE, QUEUED, APPLIED }
+    public VoidResult voidDeath(UUID id,String actor,String reason){
+        if(reason.isBlank())return VoidResult.NONE;
+        try{
+            YamlConfiguration y;
+            if(pending.contains(id)){
+                y=read(file(id));if(y.getString("operation","wipe").equals("void"))return VoidResult.NONE;
+                archive(id,y);
+            }else{
+                var latest=archives.latest(id);if(latest.isEmpty()||latest.get().consumed())return VoidResult.NONE;
+                y=read(latest.get().path());y.set("archive-id",latest.get().id());
+            }
+            if(y.getString("profile","").isBlank()||!PdArchive.valid(y.getString("archive-id")))throw new IOException("Invalid death archive");
+            y.set("operation","void");y.set("void-actor",actor);y.set("void-reason",reason);
+            write(file(id),y);pending.add(id);
+            plugin.getLogger().info("PD void queued: "+id+" | "+y.getString("archive-id")+" | "+actor+" | "+reason);
+            Player p=Bukkit.getPlayer(id);
+            if(p!=null&&p.isOnline()&&!p.isDead())reconcile(p);
+            return pending.contains(id)?VoidResult.QUEUED:VoidResult.APPLIED;
+        }catch(IOException|RuntimeException ex){plugin.getLogger().severe("PD void failed for "+id+": "+ex.getMessage());return VoidResult.NONE;}
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
-    public void modeChange(PlayerGameModeChangeEvent e){if(eliminated(e.getPlayer())&&e.getNewGameMode()!=GameMode.SPECTATOR)e.setCancelled(true);}
-    @EventHandler public void quit(PlayerQuitEvent e){cleaned.remove(e.getPlayer().getUniqueId());}
+    public void modeChange(PlayerGameModeChangeEvent e){if(eliminated(e.getPlayer())&&!finishing.contains(e.getPlayer().getUniqueId())&&e.getNewGameMode()!=GameMode.SPECTATOR)e.setCancelled(true);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void command(PlayerCommandPreprocessEvent e){
         Player p=e.getPlayer();if(!eliminated(p))return;
@@ -120,6 +174,6 @@ public final class LifeSystem implements Listener {
         if(label.startsWith("dragonuniverse:"))label=label.substring("dragonuniverse:".length());
         if(label.equals("dragonuniverse"))label="du";else if(label.equals("duguide"))label="tutorial";else if(label.equals("dragonadmin"))label="duadmin";
         var cmd=plugin.getCommand(label);if(cmd==null||allowed(p,cmd.getName()))return;
-        e.setCancelled(true);p.sendMessage("§cPD death pending. /pd fresh to start a new character.");
+        e.setCancelled(true);p.sendMessage("§cCharacter data is being processed.");
     }
 }

@@ -21,6 +21,15 @@ public class LifeSystemTest {
   var system=new LifeSystem(plugin,new ProfileStore(root));
   assertEquals(LifeRules.Mode.OFF,system.mode());assertTrue(system.eliminated(player));assertFalse(system.allowed(player,"fusion"));assertTrue(system.allowed(player,"pd"));
   var change=new PlayerGameModeChangeEvent(player,GameMode.SURVIVAL);system.modeChange(change);assertTrue(change.isCancelled());
-  assertFalse(system.fresh(player));assertFalse(system.voidDeath(player));
+ }
+ @Test public void archiveIsPersistentAndLatestCannotBeReplayed()throws Exception{
+  var root=folder.newFolder().toPath();var id=UUID.randomUUID();
+  var a=new PdArchive(root);String first=PdArchive.id(1),second=PdArchive.id(2);
+  var f=a.path(id,first,false);java.nio.file.Files.createDirectories(f.getParent());java.nio.file.Files.writeString(f,"first");
+  var s=a.path(id,second,false);java.nio.file.Files.writeString(s,"second");
+  assertEquals(second,new PdArchive(root).latest(id).orElseThrow().id());
+  a.consume(id,second);a.consume(id,second);
+  var latest=new PdArchive(root).latest(id).orElseThrow();assertTrue(latest.consumed());assertEquals(second,latest.id());
+  assertTrue(java.nio.file.Files.exists(f));assertFalse(java.nio.file.Files.exists(s));
  }
 }
