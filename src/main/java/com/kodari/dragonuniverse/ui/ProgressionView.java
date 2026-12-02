@@ -15,7 +15,8 @@ public final class ProgressionView {
     private static final List<Node> SAIYAN = List.of(
             new Node("super_saiyan", 11), new Node("super_saiyan_2", 12),
             new Node("super_saiyan_3", 13), new Node("super_saiyan_4", 23),
-            new Node("super_saiyan_god", 32), new Node("super_saiyan_blue", 33));
+            new Node("super_saiyan_god", 32), new Node("super_saiyan_blue", 33),
+            new Node("great_ape",19),new Node("legendary_super_saiyan",21),new Node("ultra_ego",25));
 
     public static List<Node> nodes(Profile p) {
         var result = new ArrayList<Node>();
@@ -34,9 +35,10 @@ public final class ProgressionView {
             result.add(new Node(advanced,22));
             if(p.race==Profile.Race.FRIEZA)result.add(new Node("black_frieza",23));
         }
+        result.add(new Node("ultra_instinct_sign",39));
         result.add(new Node("ultra_instinct", 40));
         // Preserve visibility of staff-granted and currently forced forms from other races.
-        int[] extraSlots = {19,20,21,22,23,24,25,28,29,30,32,33,37,38,39,41,42,43};
+        int[] extraSlots = {11,12,13,15,19,20,21,22,23,24,25,28,29,30,32,33,37,38,39,41,42,43};
         int next = 0;
         for (String id : new java.util.TreeSet<>(Forms.ALL.keySet())) {
             if (id.equals("kaioken") || result.stream().anyMatch(n -> n.id().equals(id))) continue;
@@ -80,6 +82,10 @@ public final class ProgressionView {
             case "android_super" -> "Super Android";
             case "golden_frieza" -> "Golden Frieza";
             case "black_frieza" -> "Black Frieza";
+            case "great_ape" -> "Great Ape";
+            case "legendary_super_saiyan" -> "Legendary Super Saiyan";
+            case "ultra_ego" -> "Ultra Ego";
+            case "ultra_instinct_sign" -> "Ultra Instinct Sign";
             default -> id;
         };
     }
@@ -96,14 +102,16 @@ public final class ProgressionView {
         lines.add("Requires: "+label(f.previous())+" mastery");
         lines.add(bar(p.mastery.getOrDefault(f.previous(),0),f.mastery()));
         if (f.race()!=null) lines.add("Race: "+f.race());
-        if (id.equals("ultra_instinct")) {
-            lines.add("Level: "+p.level()+"/20");
+        if (Forms.instinct(id)) {
+            lines.add("Level: "+p.level()+"/"+(id.equals("ultra_instinct")?20:12));
             lines.add("Perfect guards in unboosted base:");
-            lines.add(bar(p.mastery.getOrDefault("instinct",0),30));
+            lines.add(bar(p.mastery.getOrDefault("instinct",0),id.equals("ultra_instinct")?30:15));
             lines.add("Cannot stack with Kaioken.");
         }
         var advanced=Forms.ADVANCED.get(id);
-        if(advanced!=null){lines.add("Racial rank: "+RaceProgression.rank(p)+"/"+advanced.rank());lines.add("Level: "+p.level()+"/"+advanced.level());lines.add("Prior form: "+(Forms.unlock(p,f.previous())?"unlocked":"locked"));}
+        if(advanced!=null){lines.add("Racial rank: "+RaceProgression.rank(p)+"/"+advanced.rank());lines.add("Level: "+p.level()+"/"+advanced.level());lines.add("Prior form: "+(f.previous().equals("base")||Forms.unlock(p,f.previous())?"unlocked":"locked"));}
+        if(id.equals("great_ape"))lines.add("Full-moon night in Overworld; open space required.");
+        if(id.equals("ultra_ego"))lines.add("Receives 10% more combat damage.");
         var path=Forms.pathFor(id);
         if(path!=Profile.SaiyanPath.NONE) lines.add("Path: "+path+" | Yours: "+p.saiyanPath);
         if(p.grantedForms.contains(id)) lines.add("Staff-granted unlock (path rules still apply).");

@@ -7,7 +7,7 @@ import static org.junit.Assert.*;
 public class AdvancedFormsTest {
     private Profile ready(String id){
         var f=Forms.ALL.get(id);var p=new Profile();p.race=f.race();p.xp=(int)Stats.threshold(30);
-        RaceProgression.setRank(p,3);p.mastery.put("base",100);p.mastery.put(f.previous(),100);p.mastery.put("final_form",100);
+        RaceProgression.setRank(p,3);p.mastery.put("base",100);p.mastery.put(f.previous(),100);p.mastery.put("final_form",100);p.mastery.put("super_saiyan",100);p.mastery.put("super_saiyan_2",100);
         return p;
     }
     @Test public void advancedFormsRequireEarnedRankLevelAndMastery(){
@@ -16,9 +16,9 @@ public class AdvancedFormsTest {
             assertTrue(id,Forms.unlock(p,id));
             RaceProgression.setRank(p,r.rank()-1);assertFalse(Forms.unlock(p,id));
             RaceProgression.setRank(p,r.rank());p.xp=(int)Stats.threshold(r.level()-1);assertFalse(Forms.unlock(p,id));
-            p.xp=(int)Stats.threshold(r.level());p.mastery.put(f.previous(),99);assertFalse(Forms.unlock(p,id));
+            p.xp=(int)Stats.threshold(r.level());p.mastery.put(f.previous(),f.mastery()-1);assertFalse(Forms.unlock(p,id));
             p.mastery.put(f.previous(),100);assertTrue(Forms.unlock(p,id));
-            p.race=Profile.Race.SAIYAN;assertFalse(Forms.unlock(p,id));
+            p.race=f.race()==Profile.Race.SAIYAN?Profile.Race.HUMAN:Profile.Race.SAIYAN;assertFalse(Forms.unlock(p,id));
         }
     }
     @Test public void priorFormsMustBeUnlockedEvenWithStoredMastery(){

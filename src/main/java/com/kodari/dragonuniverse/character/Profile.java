@@ -10,6 +10,7 @@ public final class Profile {
  public long racialSkillReadyAt;
  public transient long racialSkillUntil;
  public transient Race racialSkillRace;
+ public transient boolean forcedGreatApe;
  public String characterName="", trait="", flaw="";
  public int campaignStage, campaignKills, release=100;
  public long lastSenzu, lastTraining;

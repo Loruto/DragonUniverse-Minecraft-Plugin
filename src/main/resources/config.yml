@@ -89,6 +89,10 @@ transformation-skins:
     android_super: ''
     golden_frieza: ''
     black_frieza: ''
+    great_ape: ''
+    legendary_super_saiyan: ''
+    ultra_ego: ''
+    ultra_instinct_sign: ''
 
 # Permanent block destruction; both global switch and world allowlist required.
 # Only ordinary listed natural blocks can be damaged. Back up worlds first.
