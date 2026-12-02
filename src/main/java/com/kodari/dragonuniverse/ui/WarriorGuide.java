@@ -25,7 +25,7 @@ public final class WarriorGuide {
         new Chapter("CHOOSE YOUR RACE", "Saiyan: low-health melee.\nHuman: mastery.\nNamekian: regeneration.\nMajin: damage resistance.\nAndroid: infinite Ki.\nFrieza: lower Ki costs.\n\nReview the race cards before confirming."),
         new Chapter("LEVEL & ATTRIBUTES", "Fight hostile mobs and complete training or campaign objectives for XP.\n\nUse /stats to spend points on your attributes.\n/progression shows your next goals. /mastery tracks your forms."),
         new Chapter("KI & MOVEMENT", "Ki powers attacks and flight. Stamina fuels movement and defense.\n/ki charge toggles charging.\n/kifly toggles Ki flight.\n/dash and /vanish move you quickly.\nAndroids need no Ki charge."),
-        new Chapter("LEARN KI ATTACKS", "Open /techniques and select Ki Blast first. Right-click its focus to cast. Some attacks require charging and another click to release.\n/cancelcharge aborts.\nTrain to unlock stronger attacks."),
+        new Chapter("LEARN KI ATTACKS", "Open /techniques and select Ki Blast first. Equip multiple focus items. Hold right-click to charge and release to fire; quick attacks use a click.\n/cancelcharge aborts.\nTrain to unlock stronger attacks."),
         new Chapter("DEFEND & CLASH", "Sneak facing an attacker to guard; time it for a perfect guard.\n/clash boosts beam struggles.\n/aerial launch, pursue, then slam and hit an airborne target. Slam costs 20 stamina; both must be airborne."),
         new Chapter("TRAIN YOUR POWER", "Defeat 5 hostile mobs, then /training claim for XP and TP. /du > Training offers three difficulty tiers. First 10 sessions per discipline can raise attributes; repeat for XP/TP. Visit masters to learn techniques."),
         new Chapter("RACIAL ADVANCEMENT", "Open /racial. Earn three permanent ranks with levels, training points and racial trials. Saiyans need Zenkai; Humans need base mastery. Other races use specialized training. Rank 2 unlocks /racial skill in base form. Bonuses pause during fusion."),
@@ -51,7 +51,7 @@ public final class WarriorGuide {
         meta.author(Component.text("DragonUniverse"));
         meta.pages(CHAPTERS.stream().map(c -> (Component) Component.text(c.heading(), NamedTextColor.DARK_RED)
                 .append(Component.text("\n\n" + c.body(), NamedTextColor.BLACK))).toList());
-        meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 12);
+        meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 13);
         book.setItemMeta(meta);
         return book;
     }
@@ -70,7 +70,7 @@ public final class WarriorGuide {
             if(!isGuide(item))continue;
             found=true;
             Byte version=item.getItemMeta().getPersistentDataContainer().get(key,PersistentDataType.BYTE);
-            if(version==null||version<12){ItemStack updated=book();updated.setAmount(item.getAmount());inventory.setItem(slot,updated);}
+            if(version==null||version<13){ItemStack updated=book();updated.setAmount(item.getAmount());inventory.setItem(slot,updated);}
         }
         if(found)return;
         if (player.getInventory().firstEmpty() < 0) {
