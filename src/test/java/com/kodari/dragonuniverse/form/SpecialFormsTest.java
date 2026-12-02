@@ -31,7 +31,7 @@ public class SpecialFormsTest {
             assertFalse(Kaioken.compatible(p.form));
             p.xp=(int)Stats.threshold(20);p.mastery.put("base",100);p.mastery.put("instinct",30);
             assertTrue(Forms.unlock(p,"ultra_instinct"));
-            p.form="ultra_instinct";assertEquals(.30,Forms.dodgeChance(p),1e-8);assertFalse(Kaioken.compatible(p.form));
+            p.form="ultra_instinct";assertEquals(.65,Forms.dodgeChance(p),1e-8);assertFalse(Kaioken.compatible(p.form));
         }
     }
     @Test public void lunarTimingAndScaleAreBounded(){

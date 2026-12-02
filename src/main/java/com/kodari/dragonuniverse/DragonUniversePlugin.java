@@ -69,6 +69,10 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
             getConfig().set("terrain.abilities.kiblast",true);getConfig().set("terrain.abilities.deathbeam",true);
             getConfig().set("terrain.max-per-impact",24);getConfig().set("combat.max-shots",24);getConfig().set("migration.beta10",true);saveConfig();
         }
+        if(!getConfig().isSet("migration.beta17-ape-skin")){
+            if(getConfig().getString("transformation-skins.usernames.great_ape","").isBlank())getConfig().set("transformation-skins.usernames.great_ape","Loruto1989");
+            getConfig().set("migration.beta17-ape-skin",true);saveConfig();
+        }
         store=new ProfileStore(getDataFolder());menu=new TechniqueMenu(this);balls=new DragonBalls(this);abilities=new Abilities(this);auras=new Auras(this);skins=new TransformationSkins(this);attributes=new StatAttributes(this);statsMenu=new StatsMenu(this);
         var admin=new AdminCommands(this);Objects.requireNonNull(getCommand("duadmin")).setExecutor(admin);Objects.requireNonNull(getCommand("duadmin")).setTabCompleter(admin);
         fusions=new Fusions(this);adventures=new Adventures(this);models=new com.kodari.dragonuniverse.visual.ModelDisplays(this);fusions.recipe();adventures.recipe();rpg=new com.kodari.dragonuniverse.rpg.RpgContent(this);rpg.recipes();
@@ -254,7 +258,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         if(e.getEntity() instanceof Player defender){var p=profile(defender);if(p.race==null)return;UUID id=defender.getUniqueId();lastAttack.put(id,now);e.setDamage(e.getDamage()*RacialTraits.incoming(p)*Stats.incoming(p)*RacialSkills.incoming(p,now)*Forms.incoming(p)*(abilities.barrier(id)?.65:1));
             var toward=e.getDamager().getLocation().toVector().subtract(defender.getLocation().toVector());
             boolean facing=toward.lengthSquared()>.01&&defender.getLocation().getDirection().dot(toward.normalize())>.15;
-            if(defender.isSneaking()&&facing&&p.stamina>=8){p.stamina-=8;boolean perfect=now-guardStart.getOrDefault(id,0L)<=350;e.setDamage(e.getDamage()*(perfect?.15:.55));if(perfect){guardStart.remove(id);if(p.form.equals("base")&&p.kaioken==0&&defender.getGameMode()==GameMode.SURVIVAL&&e.getDamager() instanceof Monster&&e.getDamage()>0&&now-instinctHit.getOrDefault(id,0L)>=3000){instinctHit.put(id,now);train(defender,"instinct",1);}defender.sendMessage("Perfect guard!");defender.playSound(defender.getLocation(),Sound.ITEM_SHIELD_BLOCK,1,1.3f);}}
+            if(!p.form.equals("ultra_instinct")&&defender.isSneaking()&&facing&&p.stamina>=8){p.stamina-=8;boolean perfect=now-guardStart.getOrDefault(id,0L)<=350;e.setDamage(e.getDamage()*(perfect?.15:.55));if(perfect){guardStart.remove(id);if(p.form.equals("base")&&p.kaioken==0&&defender.getGameMode()==GameMode.SURVIVAL&&e.getDamager() instanceof Monster&&e.getDamage()>0&&now-instinctHit.getOrDefault(id,0L)>=3000){instinctHit.put(id,now);train(defender,"instinct",1);}defender.sendMessage("Perfect guard!");defender.playSound(defender.getLocation(),Sound.ITEM_SHIELD_BLOCK,1,1.3f);}}
         }
     }
     private void trainActive(Player player,int amount){var p=profile(player);if((!p.form.equals("base")||p.kaioken==0)&&Forms.pathMatches(p,p.form))train(player,p.form,amount);if(p.kaioken>0)train(player,"kaioken",amount);}
