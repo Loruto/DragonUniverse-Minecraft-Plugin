@@ -135,8 +135,6 @@ fusion:
 performance:
   saves-per-second: 2
 
-# Optional permanent death. Off preserves existing gameplay.
-lives:
-  mode: off # off, lives, permadeath
-  maximum: 3 # Used in lives mode; permadeath always uses 1
-  exempt-duels: true
+# PD is opt-in. When enabled, every actual Survival death of a completed character wipes it.
+permanent-death:
+  enabled: false

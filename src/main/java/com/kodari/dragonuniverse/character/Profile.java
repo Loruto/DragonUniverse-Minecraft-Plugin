@@ -8,8 +8,8 @@ public final class Profile {
  public Race race;
  public final EnumMap<Race,Integer> racialRanks=new EnumMap<>(Race.class);
  public int namekianLegacies, majinEssences;
- public int livesLost;
- public boolean livesSpectator;
+ public String surname="", surnameRarity="";
+ public String fullName(){return surname.isBlank()?characterName:characterName+" "+surname;}
  public long racialSkillReadyAt;
  public transient long racialSkillUntil;
  public transient Race racialSkillRace;
