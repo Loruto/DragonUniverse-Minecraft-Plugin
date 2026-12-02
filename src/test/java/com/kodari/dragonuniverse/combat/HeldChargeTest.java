@@ -49,9 +49,11 @@ public class HeldChargeTest {
         assertFalse(abilities.beginHeld(player,"kamehameha"));
         abilities.releaseHeld(player,"kamehameha",10);
         assertFalse(abilities.charging(id));assertTrue(profile.ki<100);
+        verify(player,times(1)).playSound(any(Location.class),eq("dragonuniverse:cast"),eq(1f),eq(1f));
         double after=profile.ki;
         abilities.releaseHeld(player,"kamehameha",10);assertEquals(after,profile.ki,.001);
         assertFalse(abilities.beginHeld(player,"kamehameha"));
+        verify(player,times(1)).playSound(any(Location.class),eq("dragonuniverse:cast"),eq(1f),eq(1f));
     }
     @Test public void cancelOrSwitchDoesNotFire(){
         assertTrue(abilities.beginHeld(player,"kamehameha"));

@@ -70,7 +70,7 @@ public final class TechniqueMenu implements Listener {
             var inv=p.getInventory();boolean found=false;
             for(int slot=0;slot<inv.getSize();slot++)if(id.equals(focusId(inv.getItem(slot)))){inv.setItem(slot,null);found=true;}
             if(found){plugin.cancelTechniqueCharge(p);p.sendMessage("Unequipped "+NAMES.get(i));}
-            else {int empty=-1;for(int slot=0;slot<9;slot++){var item=inv.getItem(slot);if(item==null||item.getType().isAir()){empty=slot;break;}}if(empty<0){p.sendMessage("Free a hotbar slot first.");return;}inv.setItem(empty,focus(id));profile.selectedTechnique=id;plugin.saveProfile(p);p.sendMessage("Equipped "+NAMES.get(i));}
+            else {int empty=HotbarSlots.firstEmpty(slot->{var item=inv.getItem(slot);return item==null||item.getType().isAir();});if(empty<0){p.sendMessage("Free a hotbar slot first.");return;}inv.setItem(empty,focus(id));profile.selectedTechnique=id;plugin.saveProfile(p);p.sendMessage("Equipped "+NAMES.get(i));}
             open(p,profile);
         });
     }

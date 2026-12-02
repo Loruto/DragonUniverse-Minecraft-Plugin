@@ -91,7 +91,7 @@ public final class Abilities {
         if(!TechniqueProgression.unlocked(p,s.id)||!ready(id,s)||!p.hasKi(cost)||shots.size()>=cap||shots.stream().filter(x->x.owner.equals(id)).count()>=3){player.sendMessage("Cannot release: cooldown, Ki or active-shot limit.");return;}
         p.spendKi(cost);cooldowns.computeIfAbsent(id,k->new HashMap<>()).put(s.id,tick+s.cooldown*20L);
         double power=s.damage*Stats.energy(p)*RacialSkills.energy(p,System.currentTimeMillis())*Forms.multiplier(p)*(1+p.techniqueMastery.getOrDefault(s.id,0)*.002)*factor;
-        shots.add(new Shot(player,s,power));player.playSound(player.getLocation(),"dragonuniverse:cast",1,1);player.playSound(player.getLocation(),Sound.ENTITY_BLAZE_SHOOT,.35f,1.5f);
+        shots.add(new Shot(player,s,power));player.playSound(player.getLocation(),"dragonuniverse:cast",1,1);player.playSound(player.getLocation(),"minecraft:entity.blaze.shoot",.35f,1.5f);
     }
     public String chargeText(UUID id){Struggle struggle=struggles.get(id);if(struggle!=null){double own=struggle.a.owner.equals(id)?struggle.a.power:struggle.b.power;return "CLASH "+Math.round(100*own/(struggle.a.power+struggle.b.power))+"% | /clash";}var c=charges.get(id);return c==null?"":"CHARGE "+Math.min(100,(tick-c.start)*100/c.spec.charge)+"%";}
     private void removeVisual(Shot s){if(s.visual!=null){s.visual.remove();s.visual=null;}s.lastTransform=null;s.viewers.clear();}
