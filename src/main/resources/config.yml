@@ -109,6 +109,8 @@ terrain:
   radius: 2
   max-per-impact: 24
   max-per-tick: 24
+  spirit-bomb-radius: 8 # Maximum ultimate crater radius
+  spirit-bomb-max-blocks: 240 # Spread across existing per-tick budget
   materials: [DIRT, GRASS_BLOCK, COARSE_DIRT, STONE, COBBLESTONE, SAND, RED_SAND, GRAVEL, NETHERRACK, DEEPSLATE, TUFF]
   abilities:
     groundslam: true

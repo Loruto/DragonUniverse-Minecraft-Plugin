@@ -221,10 +221,37 @@ public final class Abilities {
             // A surviving beam proceeds along its original direction, retaining reduced power.
             double distance=step.delta.length();if(tick%Math.max(1,plugin.getConfig().getInt("combat.trail-interval",2))==0)for(double d=0;d<distance;d+=1.0){Location point=s.position.clone().add(s.direction.clone().multiply(d)).toLocation(s.world);dust(s.world,point,s.spec.color,s.spec.beam?1.4f:1.1f,1,0);dust(s.world,point,Color.WHITE,.65f,1,0);}
             s.position.add(step.delta);s.remaining-=distance;render(s);
+            if(s.spec.id.equals("spiritbomb")&&(step.hit!=null||s.remaining<.001)){spiritImpact(s,step.hit);removed.add(s);continue;}
             if(step.hit!=null){Location impact=s.position.toLocation(s.world);dust(s.world,impact,s.spec.color,1.5f,10,.35);effects.impact(impact,s.spec.color,s.power,step.hit.getHitBlock()!=null);if(step.hit.getHitEntity() instanceof LivingEntity target){Player owner=Bukkit.getPlayer(s.owner);if(owner!=null&&!owner.isDead())plugin.energyDamage(owner,target,s.spec.id,s.power);}else if(step.hit.getHitBlock()!=null){Player owner=Bukkit.getPlayer(s.owner);if(owner!=null&&!owner.isDead()){boolean cleared=terrain.impact(owner,step.hit.getHitBlock().getLocation(),s.spec.id,s.power,s.spec.beam,s.direction);if(cleared&&s.spec.beam&&s.power>=18&&s.remaining>1){s.power*=.82;s.position.add(s.direction.clone().multiply(.1));s.remaining-=.1;continue;}}}removed.add(s);}
             else if(s.remaining<.001)removed.add(s);
         }
         shots.removeIf(s->{if(!removed.contains(s))return false;Struggle c=struggles.get(s.owner);if(c==null||(c.a!=s&&c.b!=s))removeVisual(s);return true;});
+    }
+    private void spiritImpact(Shot s,RayTraceResult hit){
+        Player owner=Bukkit.getPlayer(s.owner);
+        if(owner==null||owner.isDead()||!owner.isOnline()||owner.getWorld()!=s.world||!Double.isFinite(s.power)||s.power<=0)return;
+        Location at=s.position.toLocation(s.world);
+        if(!loaded(at))return;
+        double radius=SpiritBombMath.radius(s.power);
+        effects.spiritImpact(owner,at,s.spec.color,radius);
+        boolean duel=plugin.adventures().inDuel(owner);
+        LivingEntity direct=hit!=null&&hit.getHitEntity() instanceof LivingEntity e?e:null;
+        if(direct!=null)plugin.energyDamage(owner,direct,s.spec.id,s.power);
+        if(!duel&&!owner.isDead()&&owner.isOnline()&&owner.getWorld()==s.world){
+            var targets=s.world.getNearbyEntities(at,radius,radius,radius,e->e instanceof LivingEntity l
+                &&l!=owner&&l!=direct&&!l.isDead()&&(!(l instanceof Player q)||q.getGameMode()==GameMode.SURVIVAL
+                &&!plugin.fusions().legs(q)&&owner.canSee(q)&&plugin.adventures().canInteractCombat(s.owner,q.getUniqueId())))
+                .stream().map(e->(LivingEntity)e)
+                .filter(e->e.getLocation().distanceSquared(at)<=radius*radius)
+                .sorted(Comparator.comparingDouble(e->e.getLocation().distanceSquared(at))).limit(12).toList();
+            for(LivingEntity target:targets){
+                if(owner.isDead()||!owner.isOnline()||owner.getWorld()!=s.world)break;
+                if(target.isDead()||target.getWorld()!=s.world)continue;
+                double damage=s.power*SpiritBombMath.falloff(target.getLocation().distance(at),radius);
+                if(damage>0)plugin.energyDamage(owner,target,s.spec.id,damage);
+            }
+            if(hit!=null&&hit.getHitBlock()!=null)terrain.spiritImpact(owner,hit.getHitBlock().getLocation(),s.power);
+        }
     }
     private static boolean loaded(Location l){return l.getWorld().isChunkLoaded(l.getBlockX()>>4,l.getBlockZ()>>4);}
     private static void dust(World w,Location l,Color color,float size,int count,double spread){w.spawnParticle(Particle.DUST,l,count,spread,spread,spread,0,new Particle.DustOptions(color,size));}
