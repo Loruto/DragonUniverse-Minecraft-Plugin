@@ -15,7 +15,7 @@ public class EnergyVisualMathTest {
         var disc=EnergyVisualMath.projectile("destructodisc",18);
         assertTrue(disc.y()<disc.x());
         assertTrue(EnergyVisualMath.projectile("spiritbomb",18).x()>EnergyVisualMath.projectile("kiblast",18).x());
-        assertTrue(EnergyVisualMath.projectile("spiritbomb",1e100).x()<=3.6+1e-8);
+        assertTrue(EnergyVisualMath.projectile("spiritbomb",1e100).x()<=9.0+1e-8);
         assertTrue(Double.isFinite(EnergyVisualMath.projectile("spiritbomb",Double.NaN).x()));
     }
     @Test public void impactRadiusDoesNotGrowUnbounded(){

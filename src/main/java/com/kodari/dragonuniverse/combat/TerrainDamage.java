@@ -20,6 +20,11 @@ public final class TerrainDamage {
     private long tick;
     private record Debris(BlockDisplay display,Location origin,Vector velocity,long started){}
     private final List<Debris> debris=new ArrayList<>();
+    private static final class Crater {
+        final UUID owner; final Location center; final double power; final Iterator<TerrainGeometry.Offset> offsets; int remaining;
+        Crater(Player owner,Location center,double power,int radius,int remaining){this.owner=owner.getUniqueId();this.center=center.clone();this.power=power;this.remaining=remaining;this.offsets=TerrainGeometry.offsets(TerrainGeometry.Shape.CRATER,radius).iterator();}
+    }
+    private final ArrayDeque<Crater> craters=new ArrayDeque<>();
     private static final Set<Material> SAFE=EnumSet.of(Material.DIRT,Material.GRASS_BLOCK,Material.COARSE_DIRT,Material.STONE,Material.COBBLESTONE,Material.SAND,Material.RED_SAND,Material.GRAVEL,Material.NETHERRACK,Material.DEEPSLATE,Material.TUFF);
     public TerrainDamage(DragonUniversePlugin plugin){this.plugin=plugin;}
     public void resetBudget(){
@@ -40,6 +45,7 @@ public final class TerrainDamage {
             }
             d.display.teleport(at);
         }
+        tickCraters();
     }
     public boolean enabled(World w){var c=plugin.getConfig();return c.getBoolean("terrain.enabled",true)&&(c.getBoolean("terrain.all-worlds",true)?!c.getStringList("terrain.excluded-worlds").contains(w.getName()):c.getStringList("terrain.worlds").contains(w.getName()));}
     private static boolean loaded(Location at){
@@ -94,6 +100,50 @@ public final class TerrainDamage {
         }
         return loaded(center)&&center.getBlock().isPassable();
     }
+    private boolean craterAllowed(Player owner,Location center){
+        return owner!=null&&owner.isOnline()&&!owner.isDead()&&owner.getWorld()==center.getWorld()
+            &&(owner.getGameMode()==GameMode.SURVIVAL||owner.getGameMode()==GameMode.CREATIVE)
+            &&!plugin.adventures().inDuel(owner)&&enabled(center.getWorld())&&loaded(center)
+            &&plugin.getConfig().getBoolean("terrain.abilities.spiritbomb",true);
+    }
+    public void spiritImpact(Player owner,Location center,double power){
+        if(!craterAllowed(owner,center)||budget<=0||craters.size()>=4)return;
+        var c=plugin.getConfig();
+        int limit=SpiritBombMath.blockLimit(power,c.getInt("terrain.spirit-bomb-max-blocks",240));
+        int radius=Math.min(Math.max(0,Math.min(8,c.getInt("terrain.spirit-bomb-radius",8))),(int)Math.ceil(SpiritBombMath.radius(power)));
+        if(limit<=0||radius<=0)return;
+        Block hit=center.getBlock();Set<String> allowed=new HashSet<>(c.getStringList("terrain.materials"));
+        Location arenaA=c.getLocation("adventure.arena-a"),arenaB=c.getLocation("adventure.arena-b");
+        if(!eligible(hit,allowed,arenaA,arenaB))return;
+        BlockData data=hit.getBlockData();budget--;
+        if(!remove(owner,hit,data))return;
+        emitDebris(center,data,new TerrainGeometry.Offset(0,0,0),power);
+        if(limit>1)craters.add(new Crater(owner,center,power,radius,limit-1));
+    }
+    private void tickCraters(){
+        if(craters.isEmpty())return;
+        var c=plugin.getConfig();Set<String> allowed=new HashSet<>(c.getStringList("terrain.materials"));
+        Location arenaA=c.getLocation("adventure.arena-a"),arenaB=c.getLocation("adventure.arena-b");
+        int scan=128;
+        int jobs=craters.size();
+        while(jobs-->0&&scan>0&&budget>0){
+            Crater job=craters.removeFirst();
+            Player owner=Bukkit.getPlayer(job.owner);
+            if(!craterAllowed(owner,job.center))continue;
+            World w=job.center.getWorld();int slice=8;
+            while(job.remaining>0&&job.offsets.hasNext()&&scan>0&&budget>0&&slice>0){
+                var o=job.offsets.next();scan--;
+                if(o.x()==0&&o.y()==0&&o.z()==0)continue;
+                int x=job.center.getBlockX()+o.x(),y=job.center.getBlockY()+o.y(),z=job.center.getBlockZ()+o.z();
+                if(y<w.getMinHeight()||y>=w.getMaxHeight()||!w.isChunkLoaded(x>>4,z>>4))continue;
+                Block block=w.getBlockAt(x,y,z);
+                if(!eligible(block,allowed,arenaA,arenaB))continue;
+                job.remaining--;budget--;slice--;BlockData data=block.getBlockData();
+                if(remove(owner,block,data))emitDebris(block.getLocation(),data,o,job.power);
+            }
+            if(job.remaining>0&&job.offsets.hasNext())craters.addLast(job);
+        }
+    }
     private void emitDebris(Location base,BlockData data,TerrainGeometry.Offset offset,double power){
         var c=plugin.getConfig();
         if(!c.getBoolean("terrain.debris",true)||debrisBudget<=0||debris.size()>=Math.max(0,Math.min(32,c.getInt("terrain.debris-max",24)))||!loaded(base))return;
@@ -112,5 +162,5 @@ public final class TerrainDamage {
         });
         debris.add(new Debris(display,origin,velocity,tick));
     }
-    public void shutdown(){debris.forEach(d->d.display.remove());debris.clear();}
+    public void shutdown(){debris.forEach(d->d.display.remove());debris.clear();craters.clear();}
 }
