@@ -23,7 +23,7 @@ public final class RpgContent implements Listener {
  private final NamespacedKey gear, ownerKey, gravityPressure;
  private static final Map<String,Material> ITEMS=Map.of("dragon_radar",Material.COMPASS,"senzu",Material.PAPER,"training_weights",Material.PAPER,"battle_armor",Material.LEATHER_CHESTPLATE,"power_pole",Material.STICK);
  private record Encounter(UUID entity,String stage,long expires){}
- private static final class Trial {final String type;final TrainingRules.Tier tier;final Location origin;Location last;int ticks,kills;double distance;Trial(String type,TrainingRules.Tier tier,Location loc){this.type=type;this.tier=tier;origin=loc.clone();last=loc.clone();}}
+ private static final class Trial {final String type;final TrainingRules.Tier tier;final Location origin;Location last;int ticks,kills;double distance;boolean flightSample;Trial(String type,TrainingRules.Tier tier,Location loc){this.type=type;this.tier=tier;origin=loc.clone();last=loc.clone();}}
  private final Map<UUID,Encounter> encounters=new HashMap<>();
  private final Map<UUID,Trial> trials=new HashMap<>();
  private final Map<UUID,Long> radarNext=new HashMap<>(), aerialNext=new HashMap<>(), launchNext=new HashMap<>();
@@ -62,7 +62,9 @@ public final class RpgContent implements Listener {
    if(!GravityRules.allowed(number,gravityMaximum())){p.sendMessage("That intensity is disabled by staff.");return;}
    if(!p.isOnGround()||!gravityPosture(p)||d.stamina<tier.staminaPerSecond()){p.sendMessage("Stand on the ground with enough stamina before activating gravity.");return;}
   }
-  trials.put(id,new Trial(type,tier,p.getLocation()));
+  Trial trial=new Trial(type,tier,p.getLocation());
+  trial.flightSample=type.equals("flight")&&plugin.isKiFlying(p);
+  trials.put(id,trial);
   if(type.equals("gravity")){gravityEffect(p,GravityRules.intensity(number));p.playSound(p.getLocation(),"minecraft:block.beacon.activate",.5f,.65f);}
   p.sendMessage(tier.label()+" training: "+TrainingRules.objective(type,tier));
  }
@@ -73,7 +75,9 @@ public final class RpgContent implements Listener {
  }
  private boolean endTrial(Player p){Trial t=trials.remove(p.getUniqueId());if(t!=null&&t.type.equals("gravity"))gravityEffect(p,null);return t!=null;}
  public void clearGravityPressure(Player p){gravityEffect(p,null);}
- public void cancelGravity(Player p){if(gravityActive(p))failTrial(p,"combat state changed");}
+ public void cancelGravity(Player p){if(gravityActive(p))failTrial(p,"flight interrupted gravity training");}
+ public void cancelTraining(Player p){failTrial(p,"combat state changed");}
+ public void resetFlightSample(Player p){Trial t=trials.get(p.getUniqueId());if(t!=null&&t.type.equals("flight"))t.flightSample=false;}
  public boolean gravityActive(Player p){Trial t=trials.get(p.getUniqueId());return t!=null&&t.type.equals("gravity");}
  private void failTrial(Player p,String reason){if(endTrial(p))p.sendMessage("Training ended: "+reason);}
  public int gravityMaximum(){return GravityRules.maximum(plugin.getConfig().getInt("adventure.gravity-maximum-tier",3));}
@@ -90,8 +94,8 @@ public final class RpgContent implements Listener {
   if(old!=null)value.removeModifier(old);
   if(amount!=0)value.addTransientModifier(new AttributeModifier(gravityPressure,amount,AttributeModifier.Operation.MULTIPLY_SCALAR_1));
  }
- @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void gravityFlight(PlayerToggleFlightEvent e){if(e.isFlying()&&gravityActive(e.getPlayer()))failTrial(e.getPlayer(),"flight interrupted gravity training");}
- @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void gravityMode(PlayerGameModeChangeEvent e){if(gravityActive(e.getPlayer()))failTrial(e.getPlayer(),"game mode changed");}
+ @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void gravityFlight(PlayerToggleFlightEvent e){resetFlightSample(e.getPlayer());if(e.isFlying()&&gravityActive(e.getPlayer()))failTrial(e.getPlayer(),"flight interrupted gravity training");}
+ @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void trainingMode(PlayerGameModeChangeEvent e){failTrial(e.getPlayer(),"game mode changed");}
 
  private void spawn(Player p,RpgRules.Stage s){UUID id=p.getUniqueId();if(encounters.containsKey(id)||encounters.size()>=12){p.sendMessage("An encounter is active or server encounter cap reached.");return;}Location at=null;for(int i=0;i<8;i++){double angle=i*Math.PI/4;Location candidate=p.getLocation().clone().add(Math.cos(angle)*4,0,Math.sin(angle)*4);if(candidate.getWorld().isChunkLoaded(candidate.getBlockX()>>4,candidate.getBlockZ()>>4)&&candidate.getWorld().getWorldBorder().isInside(candidate)&&candidate.getBlock().isPassable()&&candidate.clone().add(0,1,0).getBlock().isPassable()&&candidate.clone().subtract(0,1,0).getBlock().getType().isSolid()){at=candidate;break;}}if(at==null){p.sendMessage("Find a clear flat area.");return;}Zombie z=at.getWorld().spawn(at,Zombie.class);if(!z.isValid()){p.sendMessage("Boss spawn was blocked by the server.");return;}z.setPersistent(false);z.setRemoveWhenFarAway(true);z.setBaby(false);z.customName(Component.text(s.boss()));z.setCustomNameVisible(true);z.getPersistentDataContainer().set(ownerKey,PersistentDataType.STRING,id.toString());var hp=z.getAttribute(Attribute.MAX_HEALTH);if(hp!=null)hp.setBaseValue(s.health());z.setHealth(z.getMaxHealth());var attack=z.getAttribute(Attribute.ATTACK_DAMAGE);if(attack!=null)attack.setBaseValue(6+difficulty(s));var head=new ItemStack(Material.CARVED_PUMPKIN);var meta=head.getItemMeta();meta.setItemModel(new NamespacedKey(plugin,"boss_"+s.id()));head.setItemMeta(meta);z.getEquipment().setHelmet(head);z.getEquipment().setHelmetDropChance(0);var chest=new ItemStack(Material.LEATHER_CHESTPLATE);var cm=(LeatherArmorMeta)chest.getItemMeta();cm.setColor(Color.fromRGB(s.color()));chest.setItemMeta(cm);z.getEquipment().setChestplate(chest);z.getEquipment().setChestplateDropChance(0);z.setTarget(p);encounters.put(id,new Encounter(z.getUniqueId(),s.id(),seconds+300));p.sendMessage(s.boss()+" has arrived. Five minutes to defeat the boss!");}
  private int difficulty(RpgRules.Stage s){return Math.min(20,s.level()/2);}
@@ -116,7 +120,7 @@ public final class RpgContent implements Listener {
    case "meditation"->{if(!p.isSneaking()||p.getLocation().distanceSquared(t.origin)>1){failTrial(p,"stay still and sneak");continue;}done=t.ticks>=t.tier.seconds();}
    case "gravity"->{if(!inGravity(p)||!GravityRules.allowed(t.tier.number(),gravityMaximum())||!gravityPosture(p)||d.stamina<t.tier.staminaPerSecond()){failTrial(p,"left chamber, intensity disabled, invalid movement or exhausted stamina");continue;}d.stamina-=t.tier.staminaPerSecond();done=t.ticks>=t.tier.seconds();}
    case "weights"->{if(!is(p.getInventory().getItemInOffHand(),"training_weights")){failTrial(p,"weights removed");continue;}done=t.kills>=t.tier.kills();}
-   case "flight"->{if(plugin.isKiFlying(p)&&step<=12)t.distance+=step;done=t.distance>=t.tier.distance();}
+   case "flight"->{boolean flying=plugin.isKiFlying(p);t.distance+=TrainingRules.flightStep(t.flightSample,flying,step);t.flightSample=flying;done=t.distance>=t.tier.distance();}
   }
   if(done){
    endTrial(p);var reward=TrainingRules.complete(d,t.type,t.tier,System.currentTimeMillis());
