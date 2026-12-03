@@ -39,6 +39,17 @@ public class TrainingRulesTest {
         p.form="beast";assertNull(TrainingRules.complete(p,"gravity",tier,NOW+60000));p.form="base";
         p.fusionPartner=new java.util.EnumMap<>(Profile.Stat.class);assertNull(TrainingRules.complete(p,"gravity",tier,NOW+60000));
     }
+    @Test public void flightCreditsOnlyContinuousBoundedSamples(){
+        assertEquals(6.5,TrainingRules.flightStep(true,true,6.5),0);
+        assertEquals(12,TrainingRules.flightStep(true,true,12),0);
+        assertEquals(0,TrainingRules.flightStep(false,true,6),0);
+        assertEquals(0,TrainingRules.flightStep(true,false,6),0);
+        assertEquals(0,TrainingRules.flightStep(false,false,6),0);
+        assertEquals(0,TrainingRules.flightStep(true,true,12.01),0);
+        assertEquals(0,TrainingRules.flightStep(true,true,-1),0);
+        assertEquals(0,TrainingRules.flightStep(true,true,Double.NaN),0);
+        assertEquals(0,TrainingRules.flightStep(true,true,Double.POSITIVE_INFINITY),0);
+    }
     @Test public void cappedStatsAndPointsDoNotOverflow(){
         var p=ready();p.trainingPoints=9999;p.stats.put(Profile.Stat.STRENGTH,100);
         var reward=TrainingRules.complete(p,"weights",TrainingRules.tier(1),NOW);

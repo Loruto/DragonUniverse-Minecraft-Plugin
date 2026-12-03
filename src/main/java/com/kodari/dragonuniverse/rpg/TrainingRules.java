@@ -40,6 +40,10 @@ public final class TrainingRules {
         p.lastTraining=now;
         return new Reward(p.xp-beforeXp,Math.max(0,p.trainingPoints-beforeTp),gain,n);
     }
+    /** Credit only a bounded sample with uninterrupted Ki flight at both endpoints. */
+    public static double flightStep(boolean previouslyFlying,boolean currentlyFlying,double distance){
+        return previouslyFlying&&currentlyFlying&&Double.isFinite(distance)&&distance>=0&&distance<=12?distance:0;
+    }
     public static int goal(String type,Tier tier){
         return switch(type){case "weights"->tier.kills();case "flight"->tier.distance();default->tier.seconds();};
     }

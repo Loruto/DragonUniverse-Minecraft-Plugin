@@ -139,7 +139,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
     public void shenron(Location loc){models.shenron(loc);}
     public Fusions fusions(){return fusions;}
     public Adventures adventures(){return adventures;}
-    public void prepareFusion(Player p){rpg.cancelGravity(p);cancelTechniqueCharge(p);RacialSkills.cancel(profile(p));stopFlight(p);charging.remove(p.getUniqueId());abilities.clear(p.getUniqueId());}
+    public void prepareFusion(Player p){rpg.cancelTraining(p);cancelTechniqueCharge(p);RacialSkills.cancel(profile(p));stopFlight(p);charging.remove(p.getUniqueId());abilities.clear(p.getUniqueId());}
     public void applyMovement(Player p,Profile source){attributes.movement(p,source);}
     public void applyAttributes(Player p){attributes.apply(p,profile(p));}
     public Profile profile(Player p){return store.get(p.getUniqueId());}
@@ -149,7 +149,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         HostedPackRequest request = packRequests.remove(p.getUniqueId());
         if (request != null) p.removeResourcePack(request.id());
     }}
-    private void stopFlight(Player p){if(flying.remove(p.getUniqueId())&&p.getGameMode()!=GameMode.CREATIVE&&p.getGameMode()!=GameMode.SPECTATOR){p.setFlying(false);p.setAllowFlight(false);}}
+    private void stopFlight(Player p){if(flying.remove(p.getUniqueId())){if(rpg!=null)rpg.resetFlightSample(p);if(p.getGameMode()!=GameMode.CREATIVE&&p.getGameMode()!=GameMode.SPECTATOR){p.setFlying(false);p.setAllowFlight(false);}}}
     public void base(Player player){var p=profile(player);RacialSkills.cancel(p);p.form="base";p.kaioken=0;p.forcedGreatApe=false;attributes.form(player,p);skins.restore(player);auras.clear(player.getUniqueId());cancelTechniqueCharge(player);}
     public void giveGuide(Player p){guide.ensure(p);}
     public void startGravityTraining(Player p,String[] args){rpg.specialTraining(p,args);}
@@ -172,11 +172,11 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
         var p=profile(player);if(tier==0){stopKaioken(player);return true;}
         if(p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||Kaioken.tier(tier)==null||!Kaioken.compatible(p.form))return false;
         if(!force&&(!Kaioken.canStart(p,tier)||player.getHealth()<=Math.max(2,player.getMaxHealth()*.15)||p.kaioken==tier))return false;
-        rpg.cancelGravity(player);RacialSkills.cancel(p);boolean wasOff=p.kaioken==0;p.kaioken=tier;if(!force)p.spendKi(20);else {p.ki=p.maxKi();p.stamina=p.maxStamina();p.strain=0;}
+        rpg.cancelTraining(player);RacialSkills.cancel(p);boolean wasOff=p.kaioken==0;p.kaioken=tier;if(!force)p.spendKi(20);else {p.ki=p.maxKi();p.stamina=p.maxStamina();p.strain=0;}
         charging.remove(player.getUniqueId());cancelTechniqueCharge(player);auras.begin(player,"kaioken x"+tier);if(wasOff&&p.form.equals("base"))skins.apply(player,"kaioken");return true;
     }
     private void stopKaioken(Player player){var p=profile(player);if(p.kaioken==0)return;p.kaioken=0;cancelTechniqueCharge(player);if(p.form.equals("base")){skins.restore(player);auras.clear(player.getUniqueId());}player.sendMessage("Kaioken ended. Body strain: "+p.strain+"%");saveProfile(player);}
-    public boolean transform(Player player,String form,boolean force){if(lives.eliminated(player)||fusions.active(player))return false;var p=profile(player);if(form.equals("kaioken"))return setKaioken(player,1,force);if(form.equals("base")){base(player);saveProfile(player);return true;}if(p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||!Forms.ALL.containsKey(form))return false;if(!force&&(!Forms.unlock(p,form)||!p.hasKi(20)||p.form.equals(form)))return false;if(form.equals("great_ape")&&!force&&(!apeNight(player)||!apeSpace(player))){player.sendMessage("Great Ape requires an Overworld full-moon night and enough open space.");return false;}if(!Kaioken.compatible(form)&&p.kaioken>0){if(!force){player.sendMessage("Disable Kaioken before entering Ultra Instinct: /kaioken off");return false;}stopKaioken(player);}UUID id=player.getUniqueId();rpg.cancelGravity(player);cancelTechniqueCharge(player);charging.remove(id);if(!force)p.spendKi(20);else p.ki=p.maxKi();RacialSkills.cancel(p);p.form=form;p.forcedGreatApe=force&&form.equals("great_ape");attributes.form(player,p);auras.begin(player,form);skins.apply(player,Kaioken.skin(p));return true;}
+    public boolean transform(Player player,String form,boolean force){if(lives.eliminated(player)||fusions.active(player))return false;var p=profile(player);if(form.equals("kaioken"))return setKaioken(player,1,force);if(form.equals("base")){base(player);saveProfile(player);return true;}if(p.race==null||player.isDead()||player.getGameMode()==GameMode.SPECTATOR||!Forms.ALL.containsKey(form))return false;if(!force&&(!Forms.unlock(p,form)||!p.hasKi(20)||p.form.equals(form)))return false;if(form.equals("great_ape")&&!force&&(!apeNight(player)||!apeSpace(player))){player.sendMessage("Great Ape requires an Overworld full-moon night and enough open space.");return false;}if(!Kaioken.compatible(form)&&p.kaioken>0){if(!force){player.sendMessage("Disable Kaioken before entering Ultra Instinct: /kaioken off");return false;}stopKaioken(player);}UUID id=player.getUniqueId();rpg.cancelTraining(player);cancelTechniqueCharge(player);charging.remove(id);if(!force)p.spendKi(20);else p.ki=p.maxKi();RacialSkills.cancel(p);p.form=form;p.forcedGreatApe=force&&form.equals("great_ape");attributes.form(player,p);auras.begin(player,form);skins.apply(player,Kaioken.skin(p));return true;}
     public void spendStat(Player player,Profile.Stat stat,int count){if(fusions.active(player))return;var p=profile(player);if(p.race==null)return;int n=p.spend(stat,count);if(n==0){player.sendMessage("No points or stat capped.");return;}attributes.apply(player,p);saveProfile(player);player.sendMessage("+"+n+" "+stat+" | "+Stats.benefit(p,stat));}
     private boolean apeNight(Player p){World w=p.getWorld();return w.getEnvironment()==World.Environment.NORMAL&&Forms.lunarNight(w.getFullTime(),w.getTime());}
     private boolean apeSpace(Player p){
@@ -326,7 +326,7 @@ public final class DragonUniversePlugin extends JavaPlugin implements Listener {
             case "techniques" -> menu.open(player,p);
             case "dash" -> {long now=System.currentTimeMillis();if(p.stamina>=12&&dash.getOrDefault(id,0L)<=now){p.stamina-=12;dash.put(id,now+4000);player.setVelocity(player.getLocation().getDirection().multiply(Stats.dashSpeed(p)));}}
             case "vanish" -> {long now=System.currentTimeMillis();if(p.stamina<25||vanish.getOrDefault(id,0L)>now){player.sendMessage("Vanish needs 25 stamina and a 6s cooldown.");break;}var dir=player.getLocation().getDirection();dir.setY(0);if(dir.lengthSquared()<.01)break;dir.normalize();var dest=player.getLocation().clone();boolean safe=true;for(int step=0;step<6;step++){dest.add(dir.clone().multiply(.5));if(!dest.getBlock().isPassable()||!dest.clone().add(0,1,0).getBlock().isPassable()||!player.getWorld().getWorldBorder().isInside(dest)){safe=false;break;}}if(!safe){player.sendMessage("Vanish path is obstructed.");break;}var from=player.getLocation();if(player.teleport(dest)){p.stamina-=25;vanish.put(id,now+6000);player.getWorld().spawnParticle(Particle.CLOUD,from.add(0,1,0),15,.3,.5,.3,.02);}}
-            case "kifly" -> {if(player.getGameMode()==GameMode.CREATIVE||player.getGameMode()==GameMode.SPECTATOR)break;if(flying.contains(id))stopFlight(player);else if(p.hasKi(6)){flying.add(id);player.setAllowFlight(true);player.setFlying(true);}}
+            case "kifly" -> {if(player.getGameMode()==GameMode.CREATIVE||player.getGameMode()==GameMode.SPECTATOR)break;if(flying.contains(id))stopFlight(player);else if(p.hasKi(6)){rpg.cancelGravity(player);rpg.resetFlightSample(player);flying.add(id);player.setAllowFlight(true);player.setFlying(true);}}
         }return true;
     }
 }
